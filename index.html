@@ -2136,7 +2136,10 @@ function makePed(kind){
   return{h,kind,archetype,x:0,z:0,y:0,rot:0,hp:kind==='cop'?100:40,state:'walk',t:0,b:null,s:0,dir:Math.random()<.5?1:-1,spd:walkingSpeed,off:rnd(-.8,.8),fireT:rnd(.5,1.5),wait:0,dead:false,fx:0,fz:0,stun:0,stuck:0,gone:false,chatAt:-99,reactAt:0};
 }
 function placePedRing(p){
-  const b=pick(BLOCKS);p.b=b;p.s=Math.random()*272;const r=ringPt(b,p.s,p.off);p.x=r[0];p.z=r[1];p.y=.18;p.state='walk';p.dead=false;p.hp=40;p.t=0;p.stun=0;
+  // Keep a lively pedestrian population in nearby districts while preserving city-wide variety.
+  const localBlocks=BLOCKS.filter(b=>dist2(b.x0+36,b.z0+36,me.x,me.z)<180*180);
+  const b=pick(localBlocks.length&&Math.random()<.78?localBlocks:BLOCKS);
+  p.b=b;p.s=Math.random()*272;const r=ringPt(b,p.s,p.off);p.x=r[0];p.z=r[1];p.y=.18;p.state='walk';p.dead=false;p.hp=40;p.t=0;p.stun=0;
 }
 function initPeds(n){for(let i=0;i<n;i++){const p=makePed('civ');placePedRing(p);PEDS.push(p);}}
 function nearestRing(p){
