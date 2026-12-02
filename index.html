@@ -1873,7 +1873,7 @@ function buildRealCarModel(style,color){
 }
 function updateCarAssetLod(c,d2){
   if(!REAL_ASSETS.car||!c||c.dead)return;
-  const wantReal=c.driver==='player'||d2<82*82;
+  const wantReal=c.driver==='player'||d2<58*58;
   if(wantReal&&!c.m.real){
     if(!c._realM)c._realM=buildRealCarModel(c.style,c.color);
     if(!c._realM)return;
@@ -2055,8 +2055,9 @@ function updPed(p,dt,dpl){
     aim=d<40;
     if(me.wanted>0&&!me.dead){
       // Give an on-foot player room to flee: officers maintain a visible perimeter instead of body-blocking at arm's length.
-      if(!me.car&&d>15){spd=me.spd>4.8?5.1:4.35;p.x+=Math.sin(p.rot)*spd*dt;p.z+=Math.cos(p.rot)*spd*dt;}
-      else if(!me.car&&d<10){spd=-3.8;p.x-=Math.sin(p.rot)*3.8*dt;p.z-=Math.cos(p.rot)*3.8*dt;}
+      if(!me.car&&me.spd>1.5&&d>15){spd=me.spd>4.8?5.1:4.35;p.x+=Math.sin(p.rot)*spd*dt;p.z+=Math.cos(p.rot)*spd*dt;}
+      else if(!me.car&&me.spd>1.5&&d<10){spd=-3.8;p.x-=Math.sin(p.rot)*3.8*dt;p.z-=Math.cos(p.rot)*3.8*dt;}
+      else if(!me.car&&me.spd<=1.5&&d>1.5){spd=3.0;p.x+=Math.sin(p.rot)*spd*dt;p.z+=Math.cos(p.rot)*spd*dt;}
       else if(me.car&&d>13){spd=4.8;p.x+=Math.sin(p.rot)*spd*dt;p.z+=Math.cos(p.rot)*spd*dt;}
       else if(me.car&&d<8){spd=-2.2;p.x-=Math.sin(p.rot)*2.2*dt;p.z-=Math.cos(p.rot)*2.2*dt;}
       p.vT=(p.vT===undefined?rnd(.5,3):p.vT)-dt;if(p.vT<=0&&d<46){p.vT=rnd(7,13);voxSay('cop_chase',p.x,p.y+1.6,p.z,{key:p});}
