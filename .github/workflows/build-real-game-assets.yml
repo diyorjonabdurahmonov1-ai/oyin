@@ -1,0 +1,99 @@
+name: Build real 3D game assets
+
+on:
+  push:
+    branches: [real-asset-integration]
+    paths:
+      - ".github/workflows/build-real-game-assets.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-add-assets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - name: Check out game
+        uses: actions/checkout@v4
+        with:
+          ref: real-asset-integration
+          persist-credentials: true
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Cache CC0 MakeHuman data
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ara3d
+          key: ara3d-makehuman-data-v0.22.0
+
+      - name: Prepare model folders
+        run: mkdir -p public/models/npc public/models/vehicles
+
+      - name: Generate the player character from CC0 MakeHuman assets
+        run: |
+          npx --yes ara3d@0.22.0 export \
+            --preset "The Adventurer" \
+            --formats glb \
+            --detail medium \
+            --animations idle,walk,run \
+            --out /tmp/qirol-player
+          PLAYER="$(find /tmp/qirol-player -type f -name '*.glb' | head -n 1)"
+          test -n "$PLAYER"
+          cp "$PLAYER" public/models/player.glb
+
+      - name: Generate six distinct rigged pedestrian characters
+        run: |
+          npx --yes ara3d@0.22.0 export \
+            --random 101-106 \
+            --formats glb \
+            --detail low \
+            --animations idle,walk,run \
+            --out /tmp/qirol-civilians
+          mapfile -t MODELS < <(find /tmp/qirol-civilians -type f -name '*.glb' | sort)
+          test "\${#MODELS[@]}" -ge 6
+          for i in 0 1 2 3 4 5; do
+            cp "\${MODELS[$i]}" "public/models/npc/civilian-$((i+1)).glb"
+          done
+
+      - name: Generate a rigged police character
+        run: |
+          npx --yes ara3d@0.22.0 export \
+            --preset "The Police Officer (USA)" \
+            --weapon rifle \
+            --formats glb \
+            --detail low \
+            --animations idle,walk,run,shooter \
+            --out /tmp/qirol-police
+          POLICE="$(find /tmp/qirol-police -type f -name '*.glb' | head -n 1)"
+          test -n "$POLICE"
+          cp "$POLICE" public/models/npc/police.glb
+
+      - name: Download the CC0 game-ready Spectral GT RS car
+        run: |
+          curl --fail --location --retry 4 \
+            https://raw.githubusercontent.com/JaronKBragg7337/spectral-gt-rs/main/spectral_gt_rs_game_ready.glb \
+            --output public/models/vehicles/spectral-gt-rs.glb
+          test "$(stat -c%s public/models/vehicles/spectral-gt-rs.glb)" -gt 1000000
+
+      - name: Validate model files
+        run: |
+          test -s public/models/player.glb
+          test -s public/models/npc/civilian-1.glb
+          test -s public/models/npc/police.glb
+          test -s public/models/vehicles/spectral-gt-rs.glb
+          echo "Generated model file sizes:"
+          du -h public/models/player.glb public/models/npc/*.glb public/models/vehicles/*.glb
+
+      - name: Commit generated models to the integration branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/models
+          git commit -m "[generated-3d-assets] Add CC0 rigged characters and game-ready car"
+          git push origin HEAD:real-asset-integration
