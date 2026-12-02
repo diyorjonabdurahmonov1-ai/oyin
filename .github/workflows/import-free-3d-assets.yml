@@ -1,12 +1,6 @@
 name: Import free real 3D assets
 
 on:
-  push:
-    branches: [free-real-3d-models]
-    paths:
-      - ".github/workflows/import-free-3d-assets.yml"
-      - "index.html"
-      - "tests/verify-real-assets.mjs"
   workflow_dispatch:
 
 permissions:
