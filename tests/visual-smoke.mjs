@@ -54,7 +54,9 @@ try {
 
   const worldLandmarks = await page.evaluate(() => ({
     mosque: !!window.__worldLook?.mosque && window.__worldLook.mosque.children.length >= 20,
-    mosaic: !!window.__worldLook?.mosaicBand && window.__worldLook.mosaicBand.geometry?.type === 'PlaneGeometry',
+    mosaic: !!window.__worldLook?.mosaicBand &&
+      window.__worldLook.mosaicBand.geometry?.type === 'PlaneGeometry' &&
+      window.__worldLook.mosaicBand.material?.side === 2,
     observationSpire: !!window.__worldLook?.spire && window.__worldLook.spire.children.length >= 20,
     spawn: { x: window.__game?.me?.x, z: window.__game?.me?.z, yaw: window.__game?.me?.yaw },
     heroCar: window.__game?.CARS?.some(car => car.heroShowcase === true)
