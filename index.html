@@ -2729,7 +2729,7 @@ function updPeds(dt){
       }
     }}
   me.pSpawn=(me.pSpawn||0)-dt;
-  if(civ<85&&me.pSpawn<=0){me.pSpawn=.45;const p=makePed('civ');placePedRing(p);if(dist2(p.x,p.z,me.x,me.z)<70*70){scene.remove(p.h.g);}else PEDS.push(p);}
+  if(civ<(SMOKE_TEST_MODE?8:85)&&me.pSpawn<=0){me.pSpawn=.45;const p=makePed('civ');placePedRing(p);if(dist2(p.x,p.z,me.x,me.z)<70*70){scene.remove(p.h.g);}else PEDS.push(p);}
 }
 
 /* ====================== MULTIPLAYER ====================== */
@@ -3320,6 +3320,7 @@ function updateRainFx(dt){
 
 /* ====================== BOOT ====================== */
 const SMOKE_TEST_MODE=new URLSearchParams(location.search).get('smoke')==='1';
+trafficTarget=SMOKE_TEST_MODE?4:30;
 initPeds(SMOKE_TEST_MODE?8:75);initTraffic(SMOKE_TEST_MODE?4:26,SMOKE_TEST_MODE?12:50);
 const heroCar=makeCar('sport',0x111b27,'civ');
 placeCar(heroCar,me.x-12,me.z,Math.PI/2);
@@ -3334,7 +3335,7 @@ async function loadFreeRealAssets(){
   if(!THREE.GLTFLoader||!THREE.SkeletonUtils||!THREE.SkeletonUtils.clone)throw new Error('GLTFLoader or SkeletonUtils failed to load.');
   const loader=new THREE.GLTFLoader();
   const load=url=>new Promise((resolve,reject)=>loader.load(url,gltf=>resolve(gltf),undefined,reject));
-  const peopleFiles=['random_1','random_2','random_4','random_5','random_6','random_7','random_8'];
+  const peopleFiles=['random_1','random_2','random_4','random_6','random_8'];
   const loaded=await Promise.all(peopleFiles.map(async name=>{
     try{return{name,...await load('assets/people/'+name+'.glb')};}
     catch(error){console.warn('Person asset unavailable:',name,error);return null;}
