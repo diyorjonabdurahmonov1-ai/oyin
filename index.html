@@ -1873,7 +1873,7 @@ function buildRealCarModel(style,color){
 }
 function updateCarAssetLod(c,d2){
   if(!REAL_ASSETS.car||!c||c.dead)return;
-  const wantReal=c.driver==='player'||d2<45*45;
+  const wantReal=c.driver==='player'||d2<28*28;
   if(wantReal&&!c.m.real){
     if(!c._realM)c._realM=buildRealCarModel(c.style,c.color);
     if(!c._realM)return;
@@ -2138,7 +2138,7 @@ function makePed(kind){
 function placePedRing(p){
   // Keep a lively pedestrian population in nearby districts while preserving city-wide variety.
   const localBlocks=BLOCKS.filter(b=>dist2(b.x0+36,b.z0+36,me.x,me.z)<180*180);
-  const b=pick(localBlocks.length&&Math.random()<.78?localBlocks:BLOCKS);
+  const b=pick(localBlocks.length&&Math.random()<.42?localBlocks:BLOCKS);
   p.b=b;p.s=Math.random()*272;const r=ringPt(b,p.s,p.off);p.x=r[0];p.z=r[1];p.y=.18;p.state='walk';p.dead=false;p.hp=40;p.t=0;p.stun=0;
 }
 function initPeds(n){for(let i=0;i<n;i++){const p=makePed('civ');placePedRing(p);PEDS.push(p);}}
@@ -2247,7 +2247,7 @@ function initTraffic(nTraffic,nParked){
   const nearPlayerBlocks=BLOCKS.filter(b=>dist2(b.x0+36,b.z0+36,me.x,me.z)<185*185);
   for(let k=0;k<nParked;k++){
     // Bias most parked vehicles toward nearby blocks; retain a city-wide distribution too.
-    const localShare=k<Math.ceil(nParked*.72);
+    const localShare=k<Math.ceil(nParked*.55);
     const b=pick(localShare&&nearPlayerBlocks.length?nearPlayerBlocks:BLOCKS);
     const horiz=Math.random()<.5,t=rnd(14,66),side=Math.random()<.5?-1:1;
     let x,z,h;if(horiz){z=side<0?b.z0-6.8:b.z0+72+6.8;x=b.x0+t;h=side<0?Math.PI/2:-Math.PI/2;}else{x=side<0?b.x0-6.8:b.x0+72+6.8;z=b.z0+t;h=side<0?0:Math.PI;}
@@ -3395,7 +3395,7 @@ function toMenu(){S.state='menu';$('menu').hidden=false;$('hud').hidden=true;$('
 addEventListener('pointerdown',()=>{AU.init();VOX.load();EngineAudio.load();},{once:true});addEventListener('keydown',()=>{AU.init();VOX.load();EngineAudio.load();},{once:true});
 
 /* ====================== MAIN LOOP ====================== */
-let sunSnap=new V3(),skyT=0,voiceVT=0;const VOICE_FULL=1.2,VOICE_MAX=3.2; /* metr: yaqinda baland, 3 metrdan keyin eshitilmaydi */
+let sunSnap=new V3(),skyT=0,voiceVT=0,menuWorldCulled=false;const VOICE_FULL=1.2,VOICE_MAX=3.2; /* metr: yaqinda baland, 3 metrdan keyin eshitilmaydi */
 function frame(now){
   requestAnimationFrame(frame);
   let dt=Math.min(.05,(now-(frame.last||now))/1000*(window.__dtMul||1));frame.last=now;if(dt<=0)dt=.001;
@@ -3424,7 +3424,12 @@ function frame(now){
       if(me.hp>0)me._killSent=false;
       sendPresence(dt);updTouchMode();
     }else{updFoot(dt*0);}
-    if(!me.interior||true){updPeds(dt);updCars(dt);}
+    if(play){updPeds(dt);updCars(dt);}
+    else if(S.state==='menu'&&!menuWorldCulled){
+      // Cull distant actors and vehicles once, then keep the menu world static.
+      // This leaves the start panel responsive without simulating every NPC and car behind it.
+      updPeds(0);updCars(0);menuWorldCulled=true;
+    }
     if(S.state==='menu')me.hum.g.position.set(me.x,me.y,me.z);
     updRemotes(dt);updTracers(dt);
     if(window.P2PVoice){voiceVT-=dt;if(voiceVT<=0){voiceVT=.2;for(const id in REMOTE){const r=REMOTE[id];const d=Math.hypot(r.x-me.x,r.z-me.z);let v=d<=VOICE_FULL?1:(d>=VOICE_MAX?0:(VOICE_MAX-d)/(VOICE_MAX-VOICE_FULL));if(!!r.int!==!!me.interior)v=0;window.P2PVoice.setVol(id,v);}}}
