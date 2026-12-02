@@ -44,10 +44,12 @@ try {
   const worldLandmarks = await page.evaluate(() => ({
     mosque: !!window.__worldLook?.mosque && window.__worldLook.mosque.children.length >= 20,
     observationSpire: !!window.__worldLook?.spire && window.__worldLook.spire.children.length >= 20,
-    spawn: { x: window.__game?.me?.x, z: window.__game?.me?.z, yaw: window.__game?.me?.yaw }
+    spawn: { x: window.__game?.me?.x, z: window.__game?.me?.z, yaw: window.__game?.me?.yaw },
+    heroCar: window.__game?.CARS?.some(car => car.heroShowcase === true)
   }));
   if (!worldLandmarks.mosque) throw new Error('The 3D mosque and minarets were not built.');
   if (!worldLandmarks.observationSpire) throw new Error('The 3D observation tower was not built.');
+  if (!worldLandmarks.heroCar) throw new Error('The parked graphite sports car was not spawned into the world.');
   if (worldLandmarks.spawn.x !== -90 || worldLandmarks.spawn.z !== 90) {
     throw new Error('The player did not spawn at the cinematic city viewpoint.');
   }
