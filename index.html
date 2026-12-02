@@ -2231,7 +2231,9 @@ function spawnTraffic(kind){
     let x,z,d;const t=rnd(14,76);
     if(horiz){const i2=Math.floor(Math.random()*NB),j2=Math.floor(Math.random()*(NB+1));d=Math.random()<.5?[1,0]:[-1,0];x=gl(i2)+RH+t*(72/72)+0;z=gl(j2)+d[0]*4.5;x=gl(i2)+RH+t;}
     else{d=Math.random()<.5?[0,1]:[0,-1];x=gl(i)-d[1]*4.5;z=gl(j)+RH+t;}
-    const dx=x-me.x,dz=z-me.z,dd=dx*dx+dz*dz;if(dd<90*90||dd>200*200)continue;
+    const dx=x-me.x,dz=z-me.z,dd=dx*dx+dz*dz;
+    // Populate the streets around the player's active area instead of hiding most traffic far away.
+    if(dd<40*40||dd>145*145)continue;
     let free=true;for(const c of CARS){if(!c.dead&&dist2(c.x,c.z,x,z)<64){free=false;break;}}if(!free)continue;
     return{x,z,d};
   }
@@ -2239,8 +2241,12 @@ function spawnTraffic(kind){
 }
 function initTraffic(nTraffic,nParked){
   for(let k=0;k<nTraffic;k++){const sp=spawnTraffic();if(!sp)continue;const cop=k%11===3;const c=cop?makeCar('police',0xf2f2f2,'cop'):randCivCar();c.driver='ai';c.ai={d:sp.d,next:null,speed:rnd(10,14),node:-1,route:null,rt:0,reverse:0};placeCar(c,sp.x,sp.z,Math.atan2(sp.d[0],sp.d[1]));CARS.push(c);}
+  const nearPlayerBlocks=BLOCKS.filter(b=>dist2(b.x0+36,b.z0+36,me.x,me.z)<185*185);
   for(let k=0;k<nParked;k++){
-    const b=pick(BLOCKS);const horiz=Math.random()<.5,t=rnd(14,66),side=Math.random()<.5?-1:1;
+    // Bias most parked vehicles toward nearby blocks; retain a city-wide distribution too.
+    const localShare=k<Math.ceil(nParked*.72);
+    const b=pick(localShare&&nearPlayerBlocks.length?nearPlayerBlocks:BLOCKS);
+    const horiz=Math.random()<.5,t=rnd(14,66),side=Math.random()<.5?-1:1;
     let x,z,h;if(horiz){z=side<0?b.z0-6.8:b.z0+72+6.8;x=b.x0+t;h=side<0?Math.PI/2:-Math.PI/2;}else{x=side<0?b.x0-6.8:b.x0+72+6.8;z=b.z0+t;h=side<0?0:Math.PI;}
     // parked cars sit in the curb lane: road edge is 9 from grid line; place 7.2 from line
     if(horiz){const gz=side<0?b.z0-RH:b.z0+72+RH;z=gz+(side<0?1:-1)*7.2;}else{const gx=side<0?b.x0-RH:b.x0+72+RH;x=gx+(side<0?1:-1)*7.2;}
