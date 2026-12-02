@@ -1465,7 +1465,6 @@ function buildHuman(o){
     for(const sx of [-1,1]){
       humanAddCylinder(face,sx*.05,1.718,.137,.033,.033,.009,frame,10);
       const lens=new THREE.TorusGeometry(.03,.004,6,16);
-      lens.rotateX(Math.PI/2);
       face.addGeo(lens,sx*.05,1.718,.137,0,1,1,1,humanRGB(frame));
     }
     const bridge=new THREE.BoxGeometry(.025,.006,.006);
