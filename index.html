@@ -695,7 +695,18 @@ function makeRealHuman(o,preferredIndex){
   const bones={};
   g.traverse(node=>{
     if(node.isBone)bones[node.name]=node;
-    if(node.isMesh){node.castShadow=true;node.receiveShadow=true;node.frustumCulled=true;}
+    if(node.isMesh){
+      node.castShadow=true;node.receiveShadow=true;node.frustumCulled=true;
+      if(o&&o.uniform){
+        const uniformMat=material=>{
+          if(!material||!material.name||!/(outfit|shoes)/i.test(material.name))return material;
+          const copy=material.clone();
+          copy.color.setHex(/shoe/i.test(material.name)?0x101820:(o.shirt||0x18365c));
+          return copy;
+        };
+        node.material=Array.isArray(node.material)?node.material.map(uniformMat):uniformMat(node.material);
+      }
+    }
   });
   const arms=[bones.LeftArm||bones.LeftShoulder,bones.RightArm||bones.RightShoulder];
   const legs=[bones.LeftUpLeg||bones.LeftLeg,bones.RightUpLeg||bones.RightLeg];
@@ -735,7 +746,7 @@ function replaceRealHuman(old,opts){
 function upgradeLiveHumans(){
   if(!REAL_ASSETS.people.length)return;
   if(me.hum)me.hum=replaceRealHuman(me.hum,me.hum.o||{});
-  for(const p of PEDS)if(p.h&&!p.h.real)p.h=replaceRealHuman(p.h,p.kind==='cop'?{gender:'m'}:{});
+  for(const p of PEDS)if(p.h&&!p.h.real)p.h=replaceRealHuman(p.h,p.kind==='cop'?{gender:'m',shirt:0x18365c,uniform:true}:{});
   if(clerk&&clerk.h&&!clerk.h.real)clerk.h=replaceRealHuman(clerk.h,{});
   for(const id in REMOTE){const r=REMOTE[id];if(r.human&&!r.human.real)r.human=replaceRealHuman(r.human,{});}
 }
@@ -1923,7 +1934,7 @@ const AU={ctx:null,on:false,station:0,
       const eg=ctx.createGain();eg.gain.value=0;const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=800;
       const sh=ctx.createWaveShaper();const cr=new Float32Array(256);for(let i=0;i<256;i++){const x=i/128-1;cr[i]=Math.tanh(x*2.5);}sh.curve=cr;
       this.o1=ctx.createOscillator();this.o1.type='sawtooth';this.o2=ctx.createOscillator();this.o2.type='square';
-      const g1=ctx.createGain(),g2=ctx.createGain();g1.gain.value=.32;g2.gain.value=.08;this.o1.connect(g1);this.o2.connect(g2);g1.connect(sh);g2.connect(sh);sh.connect(lp);lp.connect(eg);eg.connect(this.master);
+      const g1=ctx.createGain(),g2=ctx.createGain();g1.gain.value=.28;g2.gain.value=.055;this.o1.connect(g1);this.o2.connect(g2);g1.connect(sh);g2.connect(sh);sh.connect(lp);lp.connect(eg);eg.connect(this.master);
       this.o1.start();this.o2.start();this.eg=eg;this.lp=lp;
       const mk=(type,f,q)=>{const s=ctx.createBufferSource();s.buffer=nb;s.loop=true;const fl=ctx.createBiquadFilter();fl.type=type;fl.frequency.value=f;fl.Q.value=q||1;const g=ctx.createGain();g.gain.value=0;s.connect(fl);fl.connect(g);g.connect(this.master);s.start();return{g,fl};};
       this.skid=mk('bandpass',1500,3);this.amb=mk('lowpass',420,.4);this.rain=mk('highpass',2500,.5);
@@ -1960,12 +1971,12 @@ const AU={ctx:null,on:false,station:0,
   },
   update(dt,car,rpm,thr,slip,sirenGain,siren){
     if(!this.ctx||!this.o1)return;const t=this.ctx.currentTime;
-    if(car){const f=26+rpm/60*2.1;this.o1.frequency.setTargetAtTime(f,t,.07);this.o2.frequency.setTargetAtTime(f*.5,t,.07);this.lp.frequency.setTargetAtTime(260+rpm*.25+thr*380,t,.09);this.eg.gain.setTargetAtTime(.045+thr*.07,t,.1);}
+    if(car){const f=24+rpm/60*1.85;this.o1.frequency.setTargetAtTime(f,t,.09);this.o2.frequency.setTargetAtTime(f*.5,t,.09);this.lp.frequency.setTargetAtTime(220+rpm*.22+thr*310,t,.12);this.eg.gain.setTargetAtTime(.035+thr*.055,t,.14);}
     else this.eg.gain.setTargetAtTime(0,t,.1);
-    this.skid.g.gain.setTargetAtTime(clamp(slip,0,1)*.085,t,.09);
-    this.amb.g.gain.setTargetAtTime(NIGHT.inside?0:.014,t,.8);
+    this.skid.g.gain.setTargetAtTime(clamp(slip,0,1)*.055,t,.12);
+    this.amb.g.gain.setTargetAtTime(NIGHT.inside?0:.009,t,1.0);
     this.rain.g.gain.setTargetAtTime(S.rain&&!NIGHT.inside?.05:0,t,.4);
-    this.sg.gain.setTargetAtTime(sirenGain*.045,t,.14);this.so.frequency.setTargetAtTime(siren?(Math.floor(S.t*1.6)%2?960:720):720,t,.02);
+    this.sg.g.gain.setTargetAtTime(sirenGain*.036,t,.18);this.so.frequency.setTargetAtTime(siren?(Math.floor(S.t*1.6)%2?960:720):720,t,.02);
   },
   shot(k){if(!this.ctx||!S.sound)return;const c=this.ctx,t=c.currentTime;this.nhit(t,k===3?.22:.12,k===3?.9:.6,k===1?2600:1600,'lowpass');const o=c.createOscillator(),g=c.createGain();o.frequency.setValueAtTime(190,t);o.frequency.exponentialRampToValueAtTime(45,t+.09);g.gain.setValueAtTime(.5,t);g.gain.exponentialRampToValueAtTime(.001,t+.12);o.connect(g);g.connect(this.master);o.start(t);o.stop(t+.14);},
   boom(){if(!this.ctx)return;const c=this.ctx,t=c.currentTime;this.nhit(t,1.4,1,450,'lowpass');const o=c.createOscillator(),g=c.createGain();o.frequency.setValueAtTime(100,t);o.frequency.exponentialRampToValueAtTime(28,t+.7);g.gain.setValueAtTime(1,t);g.gain.exponentialRampToValueAtTime(.001,t+.9);o.connect(g);g.connect(this.master);o.start(t);o.stop(t+1);},
@@ -2003,7 +2014,7 @@ function ringPt(b,s,off){
   return[x-dz*off,z+dx*off,dx,dz];
 }
 function makePed(kind){
-  const h=kind==='cop'?buildHuman({skin:pick(SKINS),hair:0x15110d,shirt:0x1d3f8c,pants:0x14203f,cap:0x14203f,belt:0x000000}):randHuman();
+  const h=kind==='cop'?buildHuman({skin:pick(SKINS),hair:0x15110d,shirt:0x18365c,pants:0x14203f,cap:0x14203f,belt:0x000000,uniform:true}):randHuman();
   scene.add(h.g);if(kind==='cop')setHumanWeapon(h,1);
   return{h,kind,x:0,z:0,y:0,rot:0,hp:kind==='cop'?100:40,state:'walk',t:0,b:null,s:0,dir:Math.random()<.5?1:-1,spd:rnd(1.1,1.6),off:rnd(-.8,.8),fireT:rnd(.5,1.5),wait:0,dead:false,fx:0,fz:0,stun:0,stuck:0,gone:false};
 }
@@ -2255,12 +2266,14 @@ function copCar(c,dt,inp){
   const a=c.ai;c.siren=me.wanted>0;
   if(me.wanted<=0||me.dead||me.interior){a.speed=Math.min(a.speed,14);return aiCar(c,dt,inp);}
   const dx=me.x-c.x,dz=me.z-c.z,d=Math.hypot(dx,dz);
+  // Once officers have dismounted, park the cruiser so it cannot pin the player against the curb.
+  if(c.cops&&!me.car){inp.steer=0;inp.thr=0;inp.brk=c.spd>.45?1:0;inp.hb=false;return true;}
   const losOK=d<50&&rayCols(c.x,1.2,c.z,dx/d,0,dz/d,d)>=d-1;
   if(!losOK){a.speed=26;c.cops=false;return aiCar(c,dt,inp);}
   /* close and visible: dismount near an on-foot player, otherwise ram */
-  if(d<24&&(!me.car||me.car.spd<3)&&c.spd<6&&!c.cops){c.cops=true;for(let k=0;k<2;k++){const p=makePed('cop');p.x=c.x+Math.cos(c.h)*2.3*(k?-1:1);p.z=c.z-Math.sin(c.h)*2.3*(k?-1:1);p.y=hAt(p.x,p.z);p.state='chase';PEDS.push(p);}}
+  if(d<28&&(!me.car||me.car.spd<3)&&c.spd<4.5&&!c.cops){c.cops=true;for(let k=0;k<2;k++){const p=makePed('cop');p.x=c.x+Math.cos(c.h)*2.3*(k?-1:1);p.z=c.z-Math.sin(c.h)*2.3*(k?-1:1);p.y=hAt(p.x,p.z);p.state='chase';PEDS.push(p);}}
   let tx=me.x,tz=me.z;if(me.car){tx+=me.car.vx*.5;tz+=me.car.vz*.5;}
-  const tspd=d<14?clamp(me.car?me.car.fwd+6:5,5,28):(d<30?20:24);
+  const tspd=me.car?(d<14?clamp(me.car.fwd+6,5,28):(d<30?20:24)):(d<18?0:(d<30?9:22));
   inp.steer=steerTo(c,tx,tz);
   const err=tspd-c.fwd;inp.thr=err>0?clamp(err*.5,0,1):0;inp.brk=err<-2?clamp(-err*.12,0,1):0;inp.hb=false;
   if(c.reverse>0){c.reverse-=dt;inp.thr=0;inp.brk=1;inp.steer=-inp.steer;}
@@ -2671,8 +2684,14 @@ function updCars(dt){
   /* cars vs pedestrians / player on foot */
   for(const c of CARS){if(c.spd<3||c.dead||!c.m.group.visible)continue;
     const fx_=Math.sin(c.h),fz_=Math.cos(c.h);
-    for(const p of PEDS){if(p.dead||p.gone)continue;const dx=p.x-c.x,dz=p.z-c.z;if(dx*dx+dz*dz>16)continue;
-      const lz=dx*fx_+dz*fz_,lx=dx*Math.cos(c.h)-dz*Math.sin(c.h);if(Math.abs(lz)<c.T.L/2+.3&&Math.abs(lx)<c.T.W/2+.5&&dx*c.vx+dz*c.vz>0){
+    for(const p of PEDS){if(p.dead||p.gone)continue;const dx=p.x-c.x,dz=p.z-c.z;if(dx*dx+dz*dz>100)continue;
+      const lz=dx*fx_+dz*fz_,lx=dx*Math.cos(c.h)-dz*Math.sin(c.h);
+      if(p.kind==='civ'&&p.state==='walk'&&c.spd>7&&lz>-2&&lz<12&&Math.abs(lx)<c.T.W/2+2.2){
+        const away=Math.hypot(dx,dz)||1;p.fx=dx/away;p.fz=dz/away;p.state='flee';p.t=0;
+        voxSay('civ_flee',p.x,p.y+1.6,p.z,{key:p,gcd:'ped-traffic-flee',gcdT:2.4,vol:.9});
+      }
+      if(dx*dx+dz*dz>16)continue;
+      if(Math.abs(lz)<c.T.L/2+.3&&Math.abs(lx)<c.T.W/2+.5&&dx*c.vx+dz*c.vz>0){
         p.fx=c.vx/c.spd;p.fz=c.vz/c.spd;p.stun=2;p.state='flee';damagePed(p,c.spd*7,c.driver==='player',false);if(c.driver==='player'&&!p.dead)voxSay('civ_hit',p.x,p.y+1.6,p.z,{key:p,gcd:'hit',gcdT:3});p.x+=p.fx*.5;p.z+=p.fz*.5;sparks(p.x,p.y+1,p.z,3,p.fx,p.fz,[1,1,1]);
         if(c.driver==='player')crime(p.kind==='cop'?3:1,'Piyodani bosish');AU.hit(c.spd*.6);}}
     if(!me.car&&!me.dead&&me.invuln<=0&&c.spd>5){const dx=me.x-c.x,dz=me.z-c.z;if(dx*dx+dz*dz<16){const lz=dx*fx_+dz*fz_,lx=dx*Math.cos(c.h)-dz*Math.sin(c.h);
@@ -2690,12 +2709,25 @@ function updPeds(dt){
     if(p.gone||(p.kind==='cop'&&me.wanted===0&&(p.cleanT=(p.cleanT||0)+dt)>12)){scene.remove(p.h.g);PEDS.splice(i,1);continue;}
     if(p.kind==='civ')civ++;
     const d2=dist2(p.x,p.z,me.x,me.z);
+    if(p.kind==='civ'&&!p.dead&&p.state==='walk'&&!me.car&&!me.interior&&me.spd>4.5&&d2<8.5*8.5&&S.t>(p.reactAt||0)){
+      const dx=p.x-me.x,dz=p.z-me.z,d=Math.hypot(dx,dz)||1,approach=(me.vx||0)*(-dx)+(me.vz||0)*(-dz);
+      if(approach>2.2){p.reactAt=S.t+9;p.fx=dx/d;p.fz=dz/d;p.state='flee';p.t=0;voxSay('civ_flee',p.x,p.y+1.6,p.z,{key:p,gcd:'ped-run-reaction',gcdT:3.2,vol:.85});}
+    }
     if(d2>130*130&&!p.dead){p.h.g.visible=false;continue;}p.h.g.visible=!me.interior;
     updPed(p,dt,d2);
   }
   /* ko'cha suhbatlari */
   me.chatT=(me.chatT||rnd(2,4))-dt;
-  if(me.chatT<=0&&!me.interior&&S.state==='play'){me.chatT=rnd(3.2,5.8);let best=null,bd=1e9;for(const p of PEDS){if(p.dead||p.gone||p.kind!=='civ'||p.state!=='walk')continue;const dd=Math.hypot(p.x-me.x,p.z-me.z);if(dd>3&&dd<16&&dd<bd&&S.t-(p.chatAt||-99)>40){bd=dd;best=p;}}if(best){best.chatAt=S.t;const jk=Math.random()<.3;voxSay(jk?'joke':'chat',best.x,best.y+1.6,best.z,{key:best});if(jk&&VOX.lastN&&VOX.lastN.startsWith('joke')){const bx=best.x,bz=best.z,by=best.y;setTimeout(()=>{if(S.state==='play')voxSay('laugh',bx+1.2,by+1.6,bz,{key:{}});},VOX.lastDur*1000+350);}}}
+  if(me.chatT<=0&&!me.interior&&S.state==='play'){me.chatT=rnd(3.2,5.8);let best=null,bd=1e9;for(const p of PEDS){if(p.dead||p.gone||p.kind!=='civ'||p.state!=='walk')continue;const dd=Math.hypot(p.x-me.x,p.z-me.z);if(dd>3&&dd<16&&dd<bd&&S.t-(p.chatAt||-99)>40){bd=dd;best=p;}}if(best){
+      best.chatAt=S.t;const jk=Math.random()<.22;
+      voxSay(jk?'joke':'chat',best.x,best.y+1.6,best.z,{key:best,gcd:'street-chat',gcdT:2.4,vol:.82});
+      // A nearby passer-by sometimes answers, laughs or reacts to the first speaker.
+      const reply=PEDS.find(p=>p!==best&&!p.dead&&!p.gone&&p.kind==='civ'&&p.state==='walk'&&dist2(p.x,p.z,best.x,best.z)<9&&(S.t-(p.chatAt||-99)>18));
+      if(reply&&Math.random()<.58){
+        reply.chatAt=S.t+1.5;const rx=reply.x,ry=reply.y,rz=reply.z;
+        setTimeout(()=>{if(S.state==='play'&&!reply.dead)voxSay(jk?'laugh':'chat',rx,ry+1.6,rz,{key:reply,gcd:'street-reply',gcdT:2.8,vol:.72});},900+rnd(300,1100));
+      }
+    }}
   me.pSpawn=(me.pSpawn||0)-dt;
   if(civ<85&&me.pSpawn<=0){me.pSpawn=.45;const p=makePed('civ');placePedRing(p);if(dist2(p.x,p.z,me.x,me.z)<70*70){scene.remove(p.h.g);}else PEDS.push(p);}
 }
@@ -3028,7 +3060,7 @@ const VOX={bufs:{},loading:false,active:0,last:{},cd:{},loaded:0,
     }
     this.active++;src.onended=()=>{this.active--;};src.start();
     const dur=buf.duration;this.lastDur=dur;this.lastN=n;if(o.gcd)this.cd[o.gcd]=now+Math.max(o.gcdT||0,dur+.4);if(o.key)o.key._vc=now+dur+rnd(2,5);
-    if(VOXTXT[n]&&S.state==='play'){const who=n.startsWith('dispatch')?'Dispetcher: ':(n.startsWith('ad_')?'Reklama: ':(n.startsWith('joke')?'Hazil: ':'Politsiya: '));toast(who+VOXTXT[n]);}
+    if(VOXTXT[n]&&S.state==='play'){const who=n.startsWith('dispatch')?'Dispetcher: ':(n.startsWith('ad_')?'Reklama: ':(n.startsWith('joke')?'Hazil: ':(n.startsWith('cop_')?'Politsiya: ':'Shahar aholisi: ')));toast(who+VOXTXT[n]);}
     return true;
   },
   listen(){
@@ -3158,7 +3190,7 @@ addEventListener('keydown',e=>{
   if(e.code==='KeyY'&&me.wi===4&&!me.car&&!me.interior){e.preventDefault();openChat('tag');}
   if(e.code==='KeyQ'&&me.car){AU.station=(AU.station+1)%4;}
   if(e.code==='KeyC'&&me.car){cam.mode=(cam.mode+1)%3;cam.snap=true;}
-  if(e.code==='KeyH'&&me.car){AU.horn();for(const p of PEDS)if(p.kind==='civ'&&!p.dead&&dist2(p.x,p.z,me.car.x,me.car.z)<100&&Math.abs(wrapPi(Math.atan2(p.x-me.car.x,p.z-me.car.z)-me.car.h))<.5){p.state='flee';p.t=0;p.fx=Math.sin(me.car.h);p.fz=Math.cos(me.car.h);}}
+  if(e.code==='KeyH'&&me.car){AU.horn();for(const p of PEDS)if(p.kind==='civ'&&!p.dead&&dist2(p.x,p.z,me.car.x,me.car.z)<180&&Math.abs(wrapPi(Math.atan2(p.x-me.car.x,p.z-me.car.z)-me.car.h))<.72){p.state='flee';p.t=0;p.fx=Math.sin(me.car.h);p.fz=Math.cos(me.car.h);voxSay('civ_flee',p.x,p.y+1.6,p.z,{key:p,gcd:'horn-reaction',gcdT:3.5,vol:.8});}}
   if(e.code==='KeyT'){e.preventDefault();openChat();}
 });
 addEventListener('keyup',e=>{K[e.code]=false;if(e.code==='KeyV')stopTalk();});
