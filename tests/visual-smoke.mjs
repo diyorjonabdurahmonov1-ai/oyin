@@ -73,6 +73,39 @@ try {
   if (!realModels.car) throw new Error('The nearby hero vehicle is not using the real CC0 sports-car GLB.');
   if (realModels.pedestrians < 8 || realModels.cars < 10) throw new Error('Smoke scene did not populate the expected pedestrians and vehicles.');
 
+  const cityBehaviours = await page.evaluate(() => {
+    const game = window.__game, oldWanted = game.me.wanted, oldPos = {x:game.me.x,z:game.me.z};
+    const ped = game.PEDS.find(p => p.kind === 'civ' && !p.dead);
+    let footOfficerBacksOff = false, cruiserBrakesAfterDismount = false;
+    if (ped) {
+      game.me.x = 0; game.me.z = 0; game.me.car = null; game.me.dead = false; game.me.wanted = 1; game.me.spd = 5;
+      ped.kind = 'cop'; ped.dead = false; ped.stun = 0; ped.fireT = 99; ped.x = 3; ped.z = 0; ped.rot = -Math.PI/2;
+      const before = Math.hypot(ped.x-game.me.x,ped.z-game.me.z);
+      game.updPed(ped,.5,before*before);
+      const after = Math.hypot(ped.x-game.me.x,ped.z-game.me.z);
+      footOfficerBacksOff = after > before;
+      ped.kind = 'civ'; ped.state = 'walk'; ped.t = 0;
+    }
+    const cruiser = game.CARS.find(c => c.driver === 'ai' && !c.dead);
+    if (cruiser) {
+      const oldCops = cruiser.cops, oldSpeed = cruiser.spd;
+      cruiser.cops = true; cruiser.spd = 4;
+      const input = {steer:0,thr:0,brk:0,hb:false};
+      game.copCar(cruiser,.1,input);
+      cruiserBrakesAfterDismount = input.brk === 1 && input.thr === 0;
+      cruiser.cops = oldCops; cruiser.spd = oldSpeed;
+    }
+    game.me.x = oldPos.x; game.me.z = oldPos.z; game.me.wanted = oldWanted;
+    return {footOfficerBacksOff,cruiserBrakesAfterDismount,voiceCats:game.voiceCats,pedTarget:game.pedTarget,trafficTarget:game.trafficTarget};
+  });
+  if (!cityBehaviours.footOfficerBacksOff) throw new Error('On-foot police officers still block the player instead of giving escape space.');
+  if (!cityBehaviours.cruiserBrakesAfterDismount) throw new Error('Police cruiser does not stop after officers dismount.');
+  if (!cityBehaviours.voiceCats.includes('civ_flee') || !cityBehaviours.voiceCats.includes('chat')) {
+    throw new Error('Street reaction and conversation voice categories are missing.');
+  }
+  if (cityBehaviours.pedTarget < 80 || cityBehaviours.trafficTarget < 25) {
+    throw new Error('Production crowd and traffic targets were not raised.');
+
   if (worldLandmarks.spawn.x !== -90 || worldLandmarks.spawn.z !== 90) {
     throw new Error('The player did not spawn at the cinematic city viewpoint.');
   }
