@@ -1508,7 +1508,7 @@ function buildHuman(o){
   }
   // Detailed low-profile weapons remain attached to the animated hand.
   const gunG=new THREE.Group();gunG.position.set(0,-.55,.055);arms[1].add(gunG);
-  const guns=[null];
+  const guns=[null,null,null,null,null];
   const gunMat=new THREE.MeshStandardMaterial({color:0x242a30,metalness:.72,roughness:.32});
   const gripMat=new THREE.MeshStandardMaterial({color:0x111519,roughness:.88});
   const makeGun=(type)=>{
@@ -1525,13 +1525,15 @@ function buildHuman(o){
     }
     q.visible=false;gunG.add(q);return q;
   };
-  guns[1]=makeGun('pistol');
-  guns[2]=makeGun('rifle');
-  guns[3]=makeGun('rifle');
-  guns[4]=makeGun('spray');
-  return{g,legs,arms,gunG,guns,phase:0,o,wi:0,realism:{headFeatures:11,articulatedLimbs:4,layeredClothing:true,meshGroups:4}};
+  const makeSelectedGun=index=>makeGun(index===1?'pistol':(index===4?'spray':'rifle'));
+  return{g,legs,arms,gunG,guns,makeGun:makeSelectedGun,phase:0,o,wi:0,realism:{headFeatures:11,articulatedLimbs:4,layeredClothing:true,meshGroups:4}};
 }
-function setHumanWeapon(h,w){h.guns.forEach((m,i)=>{if(m)m.visible=(i===w);});h.wi=w;}
+function setHumanWeapon(h,w){
+  const index=clamp(w|0,0,h.guns.length-1);
+  if(index>0&&!h.guns[index]&&h.makeGun)h.guns[index]=h.makeGun(index);
+  h.guns.forEach((m,i)=>{if(m)m.visible=(i===index);});
+  h.wi=index;
+}
 function randHuman(){return buildHuman({skin:pick(SKINS),hair:pick(HAIRS),shirt:pick(SHIRTS),pants:pick(PANTS)});}
 function animHuman(h,speed,dt,aim,pitch,dead,air){
   if(dead){h.g.rotation.x=damp(h.g.rotation.x,-Math.PI/2,10,dt);h.g.position.y=.14;return;}
