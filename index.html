@@ -1974,7 +1974,7 @@ const AU={ctx:null,on:false,station:0,
   },
   update(dt,car,rpm,thr,slip,sirenGain,siren){
     if(!this.ctx||!this.o1)return;const t=this.ctx.currentTime;
-    if(car){const f=24+rpm/60*1.85;this.o1.frequency.setTargetAtTime(f,t,.09);this.o2.frequency.setTargetAtTime(f*.5,t,.09);this.lp.frequency.setTargetAtTime(220+rpm*.22+thr*310,t,.12);this.eg.gain.setTargetAtTime(EngineAudio.ready?.012+thr*.02:.035+thr*.055,t,.14);}
+    if(car){const f=24+rpm/60*1.85;this.o1.frequency.setTargetAtTime(f,t,.09);this.o2.frequency.setTargetAtTime(f*.5,t,.09);this.lp.frequency.setTargetAtTime(220+rpm*.22+thr*310,t,.12);this.eg.gain.setTargetAtTime(EngineAudio.ready ? .012+thr*.02 : .035+thr*.055,t,.14);}
     else this.eg.gain.setTargetAtTime(0,t,.1);
     this.skid.g.gain.setTargetAtTime(clamp(slip,0,1)*.055,t,.12);
     this.amb.g.gain.setTargetAtTime(NIGHT.inside?0:.009,t,1.0);
@@ -2035,7 +2035,7 @@ const EngineAudio={
     const loops=this.buffers.map((buffer,index)=>{
       const source=ctx.createBufferSource();
       source.buffer=buffer;source.loop=true;source.playbackRate.value=.92;
-      const gain=ctx.createGain();gain.gain.value=index===0?.12:0;
+      const gain=ctx.createGain();gain.gain.value=index===0 ? .12 : 0;
       source.connect(gain);gain.connect(panner);source.start();
       return{source,gain};
     });
@@ -2069,10 +2069,10 @@ const EngineAudio={
       }
       const isPlayer=car===playerCar;
       const distance=Math.sqrt(dist2(car.x,car.z,listener.x,listener.z));
-      const distanceGain=isPlayer?.68:(clamp(1-distance/92,0,1)*.24);
+      const distanceGain=isPlayer ? .68 : (clamp(1-distance/92,0,1)*.24);
       const throttle=isPlayer
         ?clamp(Math.abs(inputs().thr),0,1)
-        :clamp(car.spd/Math.max(car.T.vmax,1)*.72+(car.ai&&car.ai.speed>car.spd?.12:0),0,1);
+        :clamp(car.spd/Math.max(car.T.vmax,1)*.72+(car.ai&&car.ai.speed>car.spd ? .12 : 0),0,1);
       const speed=clamp(car.spd/Math.max(car.T.vmax,1),0,1);
       channel.throttle+=(throttle-channel.throttle)*Math.min(1,dt*5);
       channel.speed+=(speed-channel.speed)*Math.min(1,dt*3);
@@ -2196,7 +2196,7 @@ function updPed(p,dt,dpl){
     else{
       p.s+=p.dir*p.spd*dt;spd=p.spd;const r=ringPt(p.b,p.s,p.off);const tx=r[2]*p.dir,tz=r[3]*p.dir;
       p.x=damp(p.x,r[0],8,dt);p.z=damp(p.z,r[1],8,dt);p.rot=dampAng(p.rot,Math.atan2(tx,tz),6,dt);
-      const pauseChance=p.archetype==='tourist'?.085:(p.archetype==='talker'?.055:.035);
+      const pauseChance=p.archetype==='tourist' ? .085 : (p.archetype==='talker' ? .055 : .035);
       if(Math.random()<dt*pauseChance)p.wait=p.archetype==='tourist'?rnd(3,7):rnd(1.5,4.5);
     }
   }
