@@ -713,7 +713,7 @@ function makeRealHuman(o,preferredIndex){
   g.traverse(node=>{
     if(node.isBone)bones[node.name]=node;
     if(node.isMesh){
-      node.castShadow=true;node.receiveShadow=true;node.frustumCulled=true;
+      node.castShadow=!!(o&&o.castShadow);node.receiveShadow=false;node.frustumCulled=true;
       if(o&&o.uniform){
         const uniformMat=material=>{
           if(!material||!material.name||!/(outfit|shoes)/i.test(material.name))return material;
@@ -778,7 +778,7 @@ function save(){try{localStorage.setItem('qirolshahar',JSON.stringify({shadows:S
 /* ====================== RENDERER ====================== */
 const app=$('app'), glc=$('gl');
 const renderer=new THREE.WebGLRenderer({canvas:glc,antialias:true,powerPreference:'high-performance'});
-renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.25));
 renderer.outputEncoding=THREE.sRGBEncoding;
 renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.05;
 renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
@@ -789,7 +789,7 @@ const camera=new THREE.PerspectiveCamera(62,1,0.3,3000);
 scene.add(camera);
 const hemi=new THREE.HemisphereLight(0xbcd2ff,0x4a4034,0.9); scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xffe2b0,2.2); sun.castShadow=true;
-sun.shadow.mapSize.set(2048,2048);
+sun.shadow.mapSize.set(1024,1024);
 {const c=sun.shadow.camera;c.left=-70;c.right=70;c.top=70;c.bottom=-70;c.near=1;c.far=420;}
 sun.shadow.bias=-0.0004; sun.shadow.normalBias=0.35;
 scene.add(sun); scene.add(sun.target);
@@ -1863,7 +1863,7 @@ function buildCar(style,color,opts){
     detailMB.addGeo(arch,sx*(half-.1),T.wr,sz,0,1,1,1,carRGB(0x18212a));
   }
   const beam=new THREE.Mesh(beamGeo,matBeam);beam.visible=false;g.add(beam);
-  return{group:g,body,wheels,tailMat,bar,T,style,beam,paint:color,realism:{glazing:true,interior:true,ledLights:true,alloyWheels:true,detailMesh:detail,meshGroups:6}};
+  return{group:g,body,wheels,wheelAxis:'x',tailMat,bar,T,style,beam,paint:color,realism:{glazing:true,interior:true,ledLights:true,alloyWheels:true,detailMesh:detail,meshGroups:6}};
 }
 function buildRealCarModel(style,color){
   if(!REAL_ASSETS.car)return null;
@@ -1879,7 +1879,7 @@ function buildRealCarModel(style,color){
   const materialCopies=new Map(),wanted=new THREE.Color(color||0x172b49);
   model.traverse(node=>{
     if(!node.isMesh)return;
-    node.castShadow=true;node.receiveShadow=true;
+    node.castShadow=false;node.receiveShadow=false;node.frustumCulled=true;
     const tint=material=>{
       if(!material)return material;
       if(material.name&&material.name.indexOf('Spectral Blue')>=0){
@@ -1895,7 +1895,7 @@ function buildRealCarModel(style,color){
   for(const corner of ['Front_Left','Front_Right','Rear_Left','Rear_Right']){
     const parts=[];
     model.traverse(node=>{
-      if(node.name&&node.name.startsWith(corner+'_')&&/(Tire$|Tire_Block_|Brake_Disc$|Spoke_|Hub$|Hub_Cap$)/.test(node.name))parts.push(node);
+      if(node.name&&node.name.startsWith(corner+'_')&&/(Tire$|Tire_Block_|Sidewall_Bead$|Brake_Disc$|Brake_Hat$|Rim_Base$|Spoke_|Hub$|Hub_Cap$)/.test(node.name))parts.push(node);
     });
     const tire=parts.find(node=>node.name===corner+'_Tire');
     if(!tire)continue;
@@ -1903,9 +1903,10 @@ function buildRealCarModel(style,color){
     const localCenter=model.worldToLocal(center.clone());
     const steer=new THREE.Group();steer.position.copy(localCenter);model.add(steer);
     const spin=new THREE.Group();steer.add(spin);
-    // Re-parent the tyre, tread, brake disc, spokes and hub onto a common wheel pivot.
-    for(const part of parts)spin.attach(part);
-    wheels.push({steer,spin});
+    // This GLB uses a local Z wheel axle; attach the whole rim/tread assembly.
+    const wheelParts=parts.filter(node=>/(Tire$|Tire_Block_|Sidewall_Bead$|Brake_Disc$|Brake_Hat$|Rim_Base$|Spoke_|Hub$|Hub_Cap$)/.test(node.name));
+    for(const part of wheelParts)spin.attach(part);
+    wheels.push({steer,spin,axis:'z',partCount:wheelParts.length});
   }
   const group=new THREE.Group();group.add(model);
   const beam=new THREE.Group();
@@ -1923,20 +1924,29 @@ function buildRealCarModel(style,color){
     red.position.set(-.28,1.68,0);blue.position.set(.28,1.68,0);group.add(red,blue);bar={r:red,b:blue};
   }
   const mixer=REAL_ASSETS.car.animations?.length?new THREE.AnimationMixer(model):null;
-  return{group,body:model,wheels,tailMat:null,bar,T,style,beam,paint:color,real:true,mixer,clips:REAL_ASSETS.car.animations||[]};
+  return{group,body:model,wheels,wheelAxis:'z',tailMat:null,bar,T,style,beam,paint:color,real:true,mixer,clips:REAL_ASSETS.car.animations||[]};
+}
+function setRealCarShadow(c,enabled){
+  if(!c||!c.m||!c.m.real||c._realShadow===enabled)return;
+  c.m.body.traverse(node=>{if(node.isMesh){node.castShadow=enabled;node.receiveShadow=false;}});
+  c._realShadow=enabled;
 }
 function updateCarAssetLod(c,d2){
   if(!REAL_ASSETS.car||!c||c.dead)return;
-  const wantReal=c.driver==='player'||d2<28*28;
+  // Keep the expensive multi-mesh GLB for the player's car, showcase car,
+  // and only the closest traffic. A wider exit radius prevents LOD flicker.
+  const pinned=c.driver==='player'||c.heroShowcase;
+  const wantReal=pinned||(c.m.real?d2<24*24:d2<14*14);
   if(wantReal&&!c.m.real){
     if(!c._realM)c._realM=buildRealCarModel(c.style,c.color);
     if(!c._realM)return;
     c._fallbackM=c.m;scene.remove(c._fallbackM.group);c.m=c._realM;scene.add(c.m.group);
-    c.m.group.position.set(c.x,c.y,c.z);c.m.group.rotation.y=c.h;
+    c.m.group.position.set(c.x,c.y,c.z);c.m.group.rotation.y=c.h;c._realShadow=null;
   }else if(!wantReal&&c.m.real&&c._fallbackM){
     scene.remove(c.m.group);c.m=c._fallbackM;scene.add(c.m.group);
-    c.m.group.position.set(c.x,c.y,c.z);c.m.group.rotation.y=c.h;
+    c.m.group.position.set(c.x,c.y,c.z);c.m.group.rotation.y=c.h;c._realShadow=null;
   }
+  if(c.m.real)setRealCarShadow(c,c.driver==='player');
 }
 function updateCarMats(){
   const n=NIGHT.v;matCarLights.color.setScalar(.5+n*1.1);matBeam.opacity=clamp(n*1.4,0,.5);
@@ -2184,6 +2194,7 @@ function makePed(kind){
   const h=REAL_ASSETS.people.length
     ?makeRealHuman(kind==='cop'?{shirt:0x18365c,uniform:true}:{})
     :(kind==='cop'?buildHuman(officerLook):randHuman());
+  h.g.traverse(node=>{if(node.isMesh){node.castShadow=false;node.receiveShadow=false;}});
   scene.add(h.g);if(kind==='cop')setHumanWeapon(h,1);
   const walkingSpeed=kind==='cop'?rnd(1.1,1.6)
     :(archetype==='jogger'?rnd(4.8,5.5):(archetype==='tourist'?rnd(.8,1.1):rnd(1.15,1.75)));
@@ -2260,7 +2271,14 @@ function updPed(p,dt,dpl){
   if(p.state!=='walk'||p.kind==='cop'){const r=pushOut(p.x,p.z,.38,out1);p.x=r.x;p.z=r.z;}
   p.y=hAt(p.x,p.z);
   g.position.set(p.x,p.y,p.z);g.rotation.y=p.rot;
-  animHuman(p.h,spd<0?-spd:spd,dt,aim,0,false,false);
+  // Distant pedestrians keep moving, while their skeleton mixers advance at 20 Hz.
+  let animDt=dt;
+  if(dpl>42*42){
+    p._animAccum=(p._animAccum||0)+dt;
+    if(p._animAccum<.05)return;
+    animDt=p._animAccum;p._animAccum=0;
+  }
+  animHuman(p.h,spd<0?-spd:spd,animDt,aim,0,false,false);
 }
 
 /* ====================== CARS ====================== */
@@ -2719,7 +2737,7 @@ function updHeli(dt){
 const cam={pos:new V3(),ang:0,mode:0,snap:true,fov:62,look:new V3()};
 const REMOTE={};let netPresenceDirty=true,room=null,myPeer=null,netOn=false,myName='';
 function flashDmg(a){const d=$('dmg');d.style.transition='none';d.style.opacity=a;requestAnimationFrame(()=>{d.style.transition='opacity .6s';d.style.opacity=0;});}
-me.hum=buildHuman({skin:0xe0ac80,hair:0x15110d,shirt:0x2e6bd1,pants:0x2a3550,shoe:0xdddddd});scene.add(me.hum.g);setHumanWeapon(me.hum,1);
+me.hum=buildHuman({skin:0xe0ac80,hair:0x15110d,shirt:0x2e6bd1,pants:0x2a3550,shoe:0xdddddd,castShadow:true});scene.add(me.hum.g);setHumanWeapon(me.hum,1);
 {const sx=gl(3),sz=gl(5);me.x=sx;me.z=sz;me.y=.18;me.h=-Math.PI/4;me.yaw=-Math.PI/4;}
 const dirv=new V3();
 function inputs(){
@@ -2821,7 +2839,11 @@ let trafficTarget=30;
 function carVisual(c,dt){
   const g=c.m.group;g.position.set(c.x,c.y,c.z);g.rotation.order='YXZ';g.rotation.y=c.h;g.rotation.x=-(c.pitch||0);
   const sp=c.fwd*dt/c.T.wr;
-  c.m.wheels.forEach((w,i)=>{if(c.m.real)w.spin.rotation.y+=sp;else w.spin.rotation.x+=sp;if(i<2)w.steer.rotation.y=-c.steer*.4;});
+  c.m.wheels.forEach((w,i)=>{
+    const axis=c.m.wheelAxis==='z'?'z':'x';
+    w.spin.rotation[axis]+=sp;
+    if(i<2)w.steer.rotation.y=-c.steer*.4;
+  });
   if(c.m.tailMat)c.m.tailMat.color.setHex(c.brake?0xff3040:0x8a1018);
   if(c.m.bar){const on=c.siren&&!c.dead,ph=Math.floor(S.t*6)%2;c.m.bar.r.material.color.setHex(on&&ph?0xff2020:0x300808);c.m.bar.b.material.color.setHex(on&&!ph?0x2a6bff:0x081030);}
   if(c.m.beam)c.m.beam.visible=(c.driver!==null&&!c.dead)&&NIGHT.v>.2;
@@ -2924,7 +2946,7 @@ function updPeds(dt){
       }
     }}
   me.pSpawn=(me.pSpawn||0)-dt;
-  if(civ<(SMOKE_TEST_MODE?8:100)&&me.pSpawn<=0){me.pSpawn=.45;const p=makePed('civ');placePedRing(p);if(dist2(p.x,p.z,me.x,me.z)<70*70){scene.remove(p.h.g);}else PEDS.push(p);}
+  if(civ<(SMOKE_TEST_MODE?8:76)&&me.pSpawn<=0){me.pSpawn=.45;const p=makePed('civ');placePedRing(p);if(dist2(p.x,p.z,me.x,me.z)<70*70){scene.remove(p.h.g);}else PEDS.push(p);}
 }
 
 /* ====================== MULTIPLAYER ====================== */
@@ -3522,7 +3544,7 @@ function updateRainFx(dt){
 /* ====================== BOOT ====================== */
 const SMOKE_TEST_MODE=new URLSearchParams(location.search).get('smoke')==='1';
 trafficTarget=SMOKE_TEST_MODE?4:42;
-initPeds(SMOKE_TEST_MODE?8:88);initTraffic(SMOKE_TEST_MODE?4:40,SMOKE_TEST_MODE?12:68);
+initPeds(SMOKE_TEST_MODE?8:64);initTraffic(SMOKE_TEST_MODE?4:40,SMOKE_TEST_MODE?12:68);
 const heroCar=makeCar('sport',0x111b27,'civ');
 placeCar(heroCar,me.x-12,me.z,Math.PI/2);
 heroCar.heroShowcase=true;
@@ -3556,7 +3578,7 @@ async function loadFreeRealAssets(){
   return REAL_ASSETS;
 }
 
-window.__game={realAssets:REAL_ASSETS,updPed,copCar,scare,damagePed,makePed,voiceCats:Object.keys(VOXF),trafficTarget,pedTarget:SMOKE_TEST_MODE?8:100,productionTrafficTarget:42,productionParkedTarget:68,productionPedTarget:100,playEmote,COINS,RAMPS,rampH,stepCar:null,VOX,EngineAudio,gRecs,openPaint,AU,dotMesh,COL,rayWall,selectWeapon,doTag,gcount:()=>gN,S,me,CARS,PEDS,SPECIALS,K,ptr,startRace:null,enterShop,leaveShop,enterCar,exitCar,crime,hurtMe,act,REMOTE,syncPeers,rayWorld,spawnCopsAt,NIGHT,openShop,startRob,fireWeapon,cam,OBJS};
+window.__game={realAssets:REAL_ASSETS,renderer,updPed,copCar,carVisual,scare,damagePed,makePed,voiceCats:Object.keys(VOXF),trafficTarget,pedTarget:SMOKE_TEST_MODE?8:76,productionTrafficTarget:42,productionParkedTarget:68,productionPedTarget:76,playEmote,COINS,RAMPS,rampH,stepCar:null,VOX,EngineAudio,gRecs,openPaint,AU,dotMesh,COL,rayWall,selectWeapon,doTag,gcount:()=>gN,S,me,CARS,PEDS,SPECIALS,K,ptr,startRace:null,enterShop,leaveShop,enterCar,exitCar,crime,hurtMe,act,REMOTE,syncPeers,rayWorld,spawnCopsAt,NIGHT,openShop,startRob,fireWeapon,cam,OBJS};
 window.__realAssetsPromise=loadFreeRealAssets().catch(error=>{
   REAL_ASSETS.error=String(error&&error.message||error);REAL_ASSETS.loading=false;
   window.__realAssetError=REAL_ASSETS.error;console.error('Free GLB asset load failed:',error);
