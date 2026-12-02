@@ -1,4 +1,7 @@
 import { chromium } from 'playwright';
+import { mkdir } from 'node:fs/promises';
+
+await mkdir('artifacts', { recursive: true });
 
 const errors = [];
 const failedRequests = [];
@@ -38,12 +41,26 @@ try {
   const logo = await page.locator('.brand-kicker').innerText();
   if (!logo.includes('SAMARQAND DISTRICT')) throw new Error('New game branding is missing.');
 
+  const worldLandmarks = await page.evaluate(() => ({
+    mosque: !!window.__worldLook?.mosque && window.__worldLook.mosque.children.length >= 20,
+    observationSpire: !!window.__worldLook?.spire && window.__worldLook.spire.children.length >= 20,
+    spawn: { x: window.__game?.me?.x, z: window.__game?.me?.z, yaw: window.__game?.me?.yaw },
+    heroCar: window.__game?.CARS?.some(car => car.heroShowcase === true)
+  }));
+  if (!worldLandmarks.mosque) throw new Error('The 3D mosque and minarets were not built.');
+  if (!worldLandmarks.observationSpire) throw new Error('The 3D observation tower was not built.');
+  if (!worldLandmarks.heroCar) throw new Error('The parked graphite sports car was not spawned into the world.');
+  if (worldLandmarks.spawn.x !== -90 || worldLandmarks.spawn.z !== 90) {
+    throw new Error('The player did not spawn at the cinematic city viewpoint.');
+  }
+
   await page.locator('#nick').fill('SmokeTest');
   await page.locator('#go').click();
   await page.waitForFunction(() => window.__game && window.__game.S?.state === 'play', null, { timeout: 20000 });
   if (await page.locator('#menu').isVisible()) throw new Error('Main menu did not close after starting.');
   if (!(await page.locator('#hud').isVisible())) throw new Error('In-game HUD did not become visible.');
   await page.waitForTimeout(2500);
+  await page.screenshot({ path: 'artifacts/qirol-shahar-world-desktop.png' });
 
   if (errors.length) throw new Error('Browser JavaScript errors: ' + errors.join(' | '));
   if (failedRequests.length) throw new Error('Failed network requests: ' + failedRequests.join(' | '));
