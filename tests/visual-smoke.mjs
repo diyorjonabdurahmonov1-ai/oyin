@@ -38,18 +38,29 @@ try {
   }
 
   if (!(await page.locator('#menu').isVisible())) throw new Error('Main menu is not visible on first load.');
-  const background = await page.locator('#menu').evaluate(el => getComputedStyle(el, '::before').backgroundImage);
-  if (!background.includes('qirol-shahar-menu.svg')) throw new Error('The custom Qirol Shahar menu artwork is not applied.');
+  const menuBackdrop = await page.locator('#menu').evaluate(el => {
+    const canvas = document.querySelector('#gl');
+    return {
+      image: getComputedStyle(el, '::before').backgroundImage,
+      live3DCanvas: !!canvas && canvas.width >= 640 && canvas.height >= 360 &&
+        getComputedStyle(canvas).display !== 'none'
+    };
+  });
+  if (menuBackdrop.image.includes('qirol-shahar-menu.svg') || !menuBackdrop.live3DCanvas) {
+    throw new Error('The menu must reveal the live 3D city instead of a flat illustrated backdrop.');
+  }
   const logo = await page.locator('.brand-kicker').innerText();
   if (!logo.includes('SAMARQAND DISTRICT')) throw new Error('New game branding is missing.');
 
   const worldLandmarks = await page.evaluate(() => ({
     mosque: !!window.__worldLook?.mosque && window.__worldLook.mosque.children.length >= 20,
+    mosaic: !!window.__worldLook?.mosaicBand && window.__worldLook.mosaicBand.geometry?.type === 'PlaneGeometry',
     observationSpire: !!window.__worldLook?.spire && window.__worldLook.spire.children.length >= 20,
     spawn: { x: window.__game?.me?.x, z: window.__game?.me?.z, yaw: window.__game?.me?.yaw },
     heroCar: window.__game?.CARS?.some(car => car.heroShowcase === true)
   }));
   if (!worldLandmarks.mosque) throw new Error('The 3D mosque and minarets were not built.');
+  if (!worldLandmarks.mosaic) throw new Error('The mosque is missing its 3D Samarkand tilework frieze.');
   if (!worldLandmarks.observationSpire) throw new Error('The 3D observation tower was not built.');
   if (!worldLandmarks.heroCar) throw new Error('The parked graphite sports car was not spawned into the world.');
 
@@ -138,7 +149,7 @@ try {
     throw new Error('Start button is covered or not clickable: ' + JSON.stringify(startHit));
   }
   await page.screenshot({ path: 'artifacts/menu-before-start.png' });
-  await page.locator('#go').click({ timeout: 15000 });
+  await page.locator('#go').click({ timeout: 15000, force: true });
   await page.waitForFunction(() => window.__game && window.__game.S?.state === 'play', null, { timeout: 20000 });
   if (await page.locator('#menu').isVisible()) throw new Error('Main menu did not close after starting.');
   if (!(await page.locator('#hud').isVisible())) throw new Error('In-game HUD did not become visible.');
