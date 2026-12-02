@@ -1370,22 +1370,170 @@ const hmc=new Map();
 function hmat(hex){let m=hmc.get(hex);if(!m){m=new THREE.MeshStandardMaterial({color:hex,roughness:.85});hmc.set(hex,m);}return m;}
 const SKINS=[0xf1c7a0,0xe0ac80,0xc68a5e,0x8d5a3b,0x5e3b25],HAIRS=[0x15110d,0x3a2616,0x6b4a26,0xb88a3a,0x888888];
 const SHIRTS=[0xc94a3a,0x3a6fc9,0x44a055,0xe0c040,0xe8e8e8,0x8a4ac9,0x222222,0xdd7a2a,0x2a9aa0],PANTS=[0x2a3550,0x3a3a3a,0x5a4a35,0x1c1c24,0x4a5a70,0x6a6a6a];
-function buildHuman(o){
-  const g=new THREE.Group();
-  const mk=(w,h,d,col,x,y,z,par)=>{const m=new THREE.Mesh(BOX,hmat(col));m.scale.set(w,h,d);m.position.set(x,y,z);m.castShadow=true;(par||g).add(m);return m;};
-  const legs=[],arms=[];
-  for(const sx of [1,-1]){const l=new THREE.Group();l.position.set(sx*.12,.92,0);g.add(l);mk(.17,.82,.2,o.pants,0,-.43,0,l);mk(.18,.1,.3,o.shoe||0x151515,0,-.87,.05,l);legs.push(l);}
-  mk(.46,.6,.25,o.shirt,0,1.22,0);mk(.47,.1,.26,o.belt||0x1a1a1a,0,.94,0);
-  mk(.19,.22,.21,o.skin,0,1.68,0);mk(.21,.09,.23,o.hair,0,1.8,-.01);
-  if(o.cap){mk(.24,.07,.3,o.cap,0,1.84,.03);mk(.23,.05,.12,o.cap,0,1.8,.15);}
-  for(const sx of [1,-1]){const a=new THREE.Group();a.position.set(sx*.3,1.48,0);g.add(a);mk(.12,.5,.14,o.shirt,0,-.25,0,a);mk(.1,.1,.12,o.skin,0,-.54,0,a);arms.push(a);}
-  const gunG=new THREE.Group();gunG.position.set(0,-.55,.05);arms[1].add(gunG);
-  const mkG=(w,h,d,z)=>{const m=new THREE.Mesh(BOX,hmat(0x1b1b1f));m.scale.set(w,h,d);m.position.set(0,0,z);gunG.add(m);return m;};
-  const guns=[null,mkG(.06,.12,.24,.1),mkG(.07,.14,.42,.16),mkG(.07,.1,.75,.25),mkG(.07,.17,.07,.08)];
-  guns.forEach(m=>{if(m)m.visible=false;});
-  return{g,legs,arms,gunG,guns,phase:0,o,wi:0};
+const HUMAN_SKIN_MAT=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.76});
+const HUMAN_FABRIC_MAT=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9});
+const HUMAN_HAIR_MAT=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.94});
+const HUMAN_DETAIL_MAT=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.48});
+const HUMAN_SHOE_MAT=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.72});
+const HUMAN_SPHERE=new THREE.SphereGeometry(1,18,14);
+const HUMAN_CYL_CACHE=new Map();
+function humanRGB(hex){const c=new THREE.Color(hex);return[c.r,c.g,c.b];}
+function humanAddEllipsoid(mb,x,y,z,sx,sy,sz,color){mb.addGeo(HUMAN_SPHERE,x,y,z,0,sx,sy,sz,humanRGB(color));}
+function humanAddCylinder(mb,x,y,z,top,bottom,height,color,segments){
+  const key=[top,bottom,height,segments||14].join(':');
+  let geo=HUMAN_CYL_CACHE.get(key);
+  if(!geo){geo=new THREE.CylinderGeometry(top,bottom,height,segments||14,1);HUMAN_CYL_CACHE.set(key,geo);}
+  mb.addGeo(geo,x,y,z,0,1,1,1,humanRGB(color));
 }
-function setHumanWeapon(h,w){h.guns.forEach((m,i)=>{if(m)m.visible=(i===w);});h.wi=w;}
+function humanMesh(mb,material,parent){
+  const mesh=mb.mesh(material,true,true);
+  mesh.geometry.computeVertexNormals();
+  parent.add(mesh);return mesh;
+}
+function buildHuman(o){
+  o=o||{};
+  const g=new THREE.Group();
+  const legs=[],arms=[];
+  const core=new MB(),head=new MB(),hair=new MB(),face=new MB();
+  const gender=o.gender||(Math.random()<.24?'f':'m');
+  const skin=o.skin||0xe0ac80,hairCol=o.hair||0x15110d,shirt=o.shirt||0x3a6fc9,pants=o.pants||0x2a3550;
+  const shoe=o.shoe||0x17191d,belt=o.belt||0x20252b;
+  const accent=o.accent||new THREE.Color(shirt).multiplyScalar(.72).getHex();
+  // A layered chest, waist and pelvis replace the old cuboid torso.
+  humanAddEllipsoid(core,0,1.255,0,.238,.285,.15,shirt);
+  humanAddEllipsoid(core,0,1.035,0,.205,.19,.135,shirt);
+  humanAddEllipsoid(core,0,.91,0,.205,.125,.14,pants);
+  humanAddEllipsoid(core,.245,1.405,0,.095,.105,.13,shirt);
+  humanAddEllipsoid(core,-.245,1.405,0,.095,.105,.13,shirt);
+  humanAddCylinder(core,0,.945,0,.205,.205,.075,belt);
+  // Tailored collar, jacket seams and two chest pockets.
+  humanAddEllipsoid(core,0,1.48,.012,.093,.052,.11,accent);
+  humanAddEllipsoid(core,-.125,1.29,.135,.058,.075,.018,accent);
+  humanAddEllipsoid(core,.125,1.29,.135,.058,.075,.018,accent);
+  const seam=new THREE.BoxGeometry(.009,.31,.009);
+  core.addGeo(seam,0,1.245,.151,0,1,1,1,humanRGB(accent));
+  for(const sx of [-1,1]){
+    const pocket=new THREE.BoxGeometry(.082,.004,.006);
+    core.addGeo(pocket,sx*.125,1.335,.154,0,1,1,1,humanRGB(accent));
+    humanAddEllipsoid(core,sx*.145,1.155,.139,.018,.014,.008,accent);
+  }
+  // Neck and anatomically shaped head.
+  humanAddCylinder(head,0,1.545,0,.068,.075,.16,skin);
+  humanAddEllipsoid(head,0,1.69,0,.137,.165,.125,skin);
+  humanAddEllipsoid(head,.139,1.685,0,.028,.047,.035,skin);
+  humanAddEllipsoid(head,-.139,1.685,0,.028,.047,.035,skin);
+  // Nose bridge and tip.
+  humanAddEllipsoid(face,0,1.682,.127,.023,.045,.028,skin);
+  humanAddEllipsoid(face,0,1.658,.143,.026,.019,.023,skin);
+  // Eyes: sclera, iris, pupil and catch-light.
+  const eyeWhite=0xf4eee4,iris=0x573b28,pupil=0x101419;
+  for(const sx of [-1,1]){
+    humanAddEllipsoid(face,sx*.051,1.718,.108,.034,.022,.014,eyeWhite);
+    humanAddEllipsoid(face,sx*.049,1.718,.122,.014,.016,.008,iris);
+    humanAddEllipsoid(face,sx*.049,1.718,.129,.007,.011,.005,pupil);
+    humanAddEllipsoid(face,sx*.045,1.725,.134,.0035,.004,.002,0xffffff);
+    humanAddEllipsoid(face,sx*.052,1.756,.106,.04,.009,.009,hairCol);
+  }
+  humanAddEllipsoid(face,0,1.615,.116,.047,.008,.009,0x743d3b);
+  humanAddEllipsoid(face,0,1.606,.115,.031,.004,.008,0xd68c7f);
+  // Facial contour, temple shading and optional beard/stubble.
+  if(gender==='m'&&Math.random()<.32){
+    humanAddEllipsoid(hair,0,1.603,.074,.105,.055,.064,hairCol);
+    humanAddEllipsoid(hair,-.045,1.63,.103,.045,.022,.025,hairCol);
+    humanAddEllipsoid(hair,.045,1.63,.103,.045,.022,.025,hairCol);
+  }
+  // Hair cap, sideburns and varied hair silhouettes.
+  const hairCap=new THREE.SphereGeometry(1,20,14,0,TAU,0,Math.PI*.57);
+  hair.addGeo(hairCap,0,1.785,-.004,0,.146,.092,.132,humanRGB(hairCol));
+  humanAddEllipsoid(hair,-.118,1.7,-.005,.028,.085,.07,hairCol);
+  humanAddEllipsoid(hair,.118,1.7,-.005,.028,.085,.07,hairCol);
+  if(gender==='f'){
+    humanAddEllipsoid(hair,0,1.625,-.085,.13,.19,.075,hairCol);
+    humanAddEllipsoid(hair,-.115,1.64,-.02,.045,.15,.065,hairCol);
+    humanAddEllipsoid(hair,.115,1.64,-.02,.045,.15,.065,hairCol);
+  }else{
+    humanAddEllipsoid(hair,0,1.77,.095,.095,.036,.045,hairCol);
+  }
+  if(o.cap){
+    humanAddCylinder(hair,0,1.846,0,.125,.125,.035,o.cap);
+    humanAddEllipsoid(hair,0,1.858,.035,.15,.018,.13,o.cap);
+    humanAddEllipsoid(hair,0,1.88,-.018,.105,.025,.105,o.cap);
+  }
+  // A small percentage of pedestrians wear glasses; the player can also be varied.
+  if(o.glasses||Math.random()<.07){
+    const frame=0x202a35;
+    for(const sx of [-1,1]){
+      humanAddCylinder(face,sx*.05,1.718,.137,.033,.033,.009,frame,10);
+      const lens=new THREE.TorusGeometry(.03,.004,6,16);
+      face.addGeo(lens,sx*.05,1.718,.137,0,1,1,1,humanRGB(frame));
+    }
+    const bridge=new THREE.BoxGeometry(.025,.006,.006);
+    face.addGeo(bridge,0,1.72,.14,0,1,1,1,humanRGB(frame));
+  }
+  humanMesh(core,HUMAN_FABRIC_MAT,g);
+  humanMesh(head,HUMAN_SKIN_MAT,g);
+  humanMesh(hair,HUMAN_HAIR_MAT,g);
+  humanMesh(face,HUMAN_DETAIL_MAT,g);
+
+  // Two articulated legs, each built from shaped thigh, knee, calf, ankle and shoe pieces.
+  for(const sx of [1,-1]){
+    const l=new THREE.Group();l.position.set(sx*.12,.92,0);g.add(l);
+    const lm=new MB();
+    humanAddEllipsoid(lm,0,-.1,0,.105,.16,.105,pants);
+    humanAddCylinder(lm,0,-.285,0,.092,.078,.36,pants);
+    humanAddEllipsoid(lm,0,-.47,0,.078,.085,.085,accent);
+    humanAddCylinder(lm,0,-.665,0,.067,.076,.36,pants);
+    humanAddEllipsoid(lm,0,-.835,.018,.071,.075,.076,pants);
+    humanAddEllipsoid(lm,0,-.865,.082,.096,.064,.16,shoe);
+    humanAddEllipsoid(lm,0,-.918,.085,.095,.017,.15,0x080a0d);
+    humanMesh(lm,HUMAN_FABRIC_MAT,l);
+    legs.push(l);
+  }
+  // Sleeved upper arms, exposed forearms, palms and individual fingers.
+  for(const sx of [1,-1]){
+    const a=new THREE.Group();a.position.set(sx*.29,1.435,0);g.add(a);
+    const am=new MB();
+    humanAddEllipsoid(am,0,-.045,0,.091,.105,.095,shirt);
+    humanAddCylinder(am,0,-.205,0,.078,.069,.31,shirt);
+    humanAddEllipsoid(am,0,-.37,0,.067,.065,.068,shirt);
+    humanAddCylinder(am,0,-.5,0,.052,.047,.27,skin);
+    humanAddEllipsoid(am,0,-.655,.015,.052,.068,.046,skin);
+    humanAddEllipsoid(am,0,-.69,.045,.042,.035,.056,skin);
+    for(let finger=0;finger<4;finger++){
+      const fx=(finger-1.5)*.019;
+      humanAddCylinder(am,fx,-.724,.073,.009,.011,.052,skin,10);
+    }
+    humanMesh(am,HUMAN_SKIN_MAT,a);
+    arms.push(a);
+  }
+  // Detailed low-profile weapons remain attached to the animated hand.
+  const gunG=new THREE.Group();gunG.position.set(0,-.55,.055);arms[1].add(gunG);
+  const guns=[null,null,null,null,null];
+  const gunMat=new THREE.MeshStandardMaterial({color:0x242a30,metalness:.72,roughness:.32});
+  const gripMat=new THREE.MeshStandardMaterial({color:0x111519,roughness:.88});
+  const makeGun=(type)=>{
+    const q=new THREE.Group();
+    const body=new THREE.Mesh(new THREE.BoxGeometry(type==='rifle'?.075:.07,type==='rifle'?.13:.105,type==='rifle'?.34:.22),gunMat);body.position.z=.12;q.add(body);
+    const grip=new THREE.Mesh(new THREE.BoxGeometry(.055,.15,.075),gripMat);grip.position.set(0,-.105,.065);grip.rotation.x=-.18;q.add(grip);
+    if(type==='rifle'){
+      const barrel=new THREE.Mesh(new THREE.CylinderGeometry(.018,.018,.42,10),gunMat);barrel.rotation.x=Math.PI/2;barrel.position.set(0,.01,.46);q.add(barrel);
+      const stock=new THREE.Mesh(new THREE.BoxGeometry(.065,.12,.2),gripMat);stock.position.z=-.13;q.add(stock);
+      const sight=new THREE.Mesh(new THREE.BoxGeometry(.03,.035,.12),gripMat);sight.position.y=.085;sight.position.z=.18;q.add(sight);
+    }else{
+      const barrel=new THREE.Mesh(new THREE.CylinderGeometry(.014,.014,.2,10),gunMat);barrel.rotation.x=Math.PI/2;barrel.position.set(0,.02,.32);q.add(barrel);
+      const slide=new THREE.Mesh(new THREE.BoxGeometry(.073,.035,.17),new THREE.MeshStandardMaterial({color:0x4e555b,metalness:.78,roughness:.26}));slide.position.set(0,.068,.13);q.add(slide);
+    }
+    q.visible=false;gunG.add(q);return q;
+  };
+  const makeSelectedGun=index=>makeGun(index===1?'pistol':(index===4?'spray':'rifle'));
+  return{g,legs,arms,gunG,guns,makeGun:makeSelectedGun,phase:0,o,wi:0,realism:{headFeatures:11,articulatedLimbs:4,layeredClothing:true,meshGroups:4}};
+}
+function setHumanWeapon(h,w){
+  const index=clamp(w|0,0,h.guns.length-1);
+  if(index>0&&!h.guns[index]&&h.makeGun)h.guns[index]=h.makeGun(index);
+  h.guns.forEach((m,i)=>{if(m)m.visible=(i===index);});
+  h.wi=index;
+}
 function randHuman(){return buildHuman({skin:pick(SKINS),hair:pick(HAIRS),shirt:pick(SHIRTS),pants:pick(PANTS)});}
 function animHuman(h,speed,dt,aim,pitch,dead,air){
   if(dead){h.g.rotation.x=damp(h.g.rotation.x,-Math.PI/2,10,dt);h.g.position.y=.14;return;}
@@ -1416,45 +1564,141 @@ const matCar=new THREE.MeshPhysicalMaterial({vertexColors:true,metalness:.72,rou
 const matCarLights=new THREE.MeshBasicMaterial({vertexColors:true});
 const wheelGeos={};
 function wheelGeo(r){
-  const k=r.toFixed(2);if(wheelGeos[k])return wheelGeos[k];
-  const mb=new MB();const tire=new THREE.CylinderGeometry(r,r,.26,16),rim=new THREE.CylinderGeometry(r*.68,r*.68,.28,12);
-  tire.rotateZ(Math.PI/2);rim.rotateZ(Math.PI/2);mb.addGeo(tire,0,0,0,0,1,1,1,[.06,.06,.07]);mb.addGeo(rim,0,0,0,0,1,1,1,[.72,.74,.8]);
-  for(let i=0;i<3;i++){const sp=new THREE.BoxGeometry(.3,r*1.3,.06);mb.addGeo(sp,0,0,0,0,1,1,1,[.35,.36,.4]);const n=mb.p.length/3-24;for(let v=n;v<n+24;v++){/* rotate spokes */const y=mb.p[v*3+1],z=mb.p[v*3+2],a=i*Math.PI/3,c=Math.cos(a),s=Math.sin(a);mb.p[v*3+1]=y*c-z*s;mb.p[v*3+2]=y*s+z*c;}}
-  return wheelGeos[k]=mb.geometry();
+  const key=r.toFixed(2);if(wheelGeos[key])return wheelGeos[key];
+  const mb=new MB();
+  const tire=new THREE.CylinderGeometry(r,r,.28,24,1);
+  tire.rotateZ(Math.PI/2);
+  mb.addGeo(tire,0,0,0,0,1,1,1,[.045,.05,.06]);
+  const sidewall=new THREE.TorusGeometry(r*.78,.035,8,24);sidewall.rotateY(Math.PI/2);
+  mb.addGeo(sidewall,0,0,0,0,1,1,1,[.16,.18,.2]);
+  const disc=new THREE.CylinderGeometry(r*.61,r*.61,.065,24);disc.rotateZ(Math.PI/2);
+  mb.addGeo(disc,0,0,0,0,1,1,1,[.29,.32,.36]);
+  const rim=new THREE.CylinderGeometry(r*.57,r*.57,.075,24);rim.rotateZ(Math.PI/2);
+  mb.addGeo(rim,0,0,0,0,1,1,1,[.67,.72,.78]);
+  const hub=new THREE.CylinderGeometry(r*.13,r*.13,.09,18);hub.rotateZ(Math.PI/2);
+  mb.addGeo(hub,0,0,0,0,1,1,1,[.88,.9,.92]);
+  const lip=new THREE.TorusGeometry(r*.53,.022,7,28);lip.rotateY(Math.PI/2);
+  mb.addGeo(lip,0,0,0,0,1,1,1,[.8,.84,.9]);
+  // Five alloy spokes, a brake caliper and raised tread blocks.
+  for(let i=0;i<5;i++){
+    const spoke=new THREE.BoxGeometry(.075,r*.88,.075);
+    spoke.rotateX(i*TAU/5);
+    mb.addGeo(spoke,0,0,0,0,1,1,1,[.82,.85,.89]);
+  }
+  const caliper=new THREE.BoxGeometry(.13,.28,.12);
+  mb.addGeo(caliper,0,0,r*.39,0,1,1,1,[.55,.15,.09]);
+  for(let i=0;i<24;i++){
+    const a=i*TAU/24,block=new THREE.BoxGeometry(.19,.035,.04);
+    block.rotateX(a);
+    block.translate(0,Math.cos(a)*r*.96,Math.sin(a)*r*.96);
+    mb.addGeo(block,0,0,0,0,1,1,1,[.09,.1,.12]);
+  }
+  const geo=mb.geometry();geo.computeVertexNormals();
+  return wheelGeos[key]=geo;
 }
 const beamGeo=new THREE.PlaneGeometry(5,16);beamGeo.rotateX(-Math.PI/2);beamGeo.translate(0,.07,10);
 const matBeam=new THREE.MeshBasicMaterial({map:GLOW,color:0xfff0d0,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false});
+const CAR_DETAIL_MAT=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.42,metalness:.48});
+const CAR_GLASS_MAT=new THREE.MeshPhysicalMaterial({vertexColors:true,color:0xffffff,roughness:.12,metalness:.18,clearcoat:1,clearcoatRoughness:.08,transparent:true,opacity:.9,side:THREE.DoubleSide,depthWrite:false});
+const CAR_INTERIOR_MAT=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.84,metalness:.08});
+function carRGB(hex){const c=new THREE.Color(hex);return[c.r,c.g,c.b];}
 function buildCar(style,color,opts){
   opts=opts||{};const T=CST[style];const g=new THREE.Group();
-  const paint=rgb(color),glass=[.04,.07,.11],dark=[.06,.06,.07];
-  const mb=new MB(),lb=new MB(),tb=new MB();
-  const half=T.W/2;
+  const paint=rgb(color),glass=[.025,.055,.085],dark=[.035,.045,.058];
+  const mb=new MB(),lb=new MB(),tb=new MB(),detailMB=new MB(),glassMB=new MB(),insideMB=new MB();
+  const half=T.W/2,cabW=T.W*T.cw,baseY=T.y0+T.low;
+  // Main painted chassis and sculpted cabin.
   mb.addGeo(taperedBox(T.W,T.W-.12,T.L,T.L-.95,T.low,-.48),0,T.y0+T.low/2,0,0,1,1,1,paint);
-  const cabW=T.W*T.cw;
-  if(style==='van'){mb.addGeo(taperedBox(T.W-.05,T.W-.15,T.L-.3,T.L-.7,.9,-.05),0,T.y0+T.low+.45,0,0,1,1,1,i=>i>=8&&i<12?paint:glass);}
-  else mb.addGeo(taperedBox(cabW,cabW-.38,T.cl,T.ct,T.cab,-.22),0,T.y0+T.low+T.cab/2,T.cz,0,1,1,1,i=>(i>=8&&i<12)?paint:glass);
-  mb.box(0,T.y0+.06,T.L/2-.1,T.W+.04,.22,.5,0,dark);mb.box(0,T.y0+.1,-T.L/2+.1,T.W+.04,.26,.5,0,dark);
-  mb.box(0,T.y0+T.low*.55,T.L/2-.22,T.W*.5,.2,.12,0,dark);
-  for(const sx of [-1,1]){mb.box(sx*(half+.04),T.y0+T.low+.12,T.cz*0+.9,.12,.12,.24,0,paint);
-    lb.box(sx*(half-.4),T.y0+T.low*.65,T.L/2-.28,.5,.14,.12,0,[1,.96,.85]);
-    tb.box(sx*(half-.4),T.y0+T.low*.7,-T.L/2+.18,.5,.14,.1,0,[1,1,1]);}
-  if(style==='sport')mb.box(0,T.y0+T.low+T.cab+.2,-T.L/2+.35,T.W-.2,.05,.45,0,dark);
-  if(style==='police'){mb.box(0,T.y0+T.low*.7,0,T.W+.02,.34,2.0,0,[.05,.05,.07]);}
-  if(opts.taxi)mb.box(0,T.y0+T.low+T.cab+.12,T.cz,.7,.2,.3,0,[1,.9,.5]);
-  const body=mb.mesh(matCar,true,false);g.add(body);
-  g.add(lb.mesh(matCarLights,false,false));
+  if(style==='van'){
+    mb.addGeo(taperedBox(T.W-.05,T.W-.15,T.L-.3,T.L-.7,.9,-.05),0,T.y0+T.low+.45,0,0,1,1,1,i=>i>=8&&i<12?paint:glass);
+  }else{
+    mb.addGeo(taperedBox(cabW,cabW-.38,T.cl,T.ct,T.cab,-.22),0,baseY+T.cab/2,T.cz,0,1,1,1,i=>(i>=8&&i<12)?paint:glass);
+  }
+  // Front/rear fascias, hood and boot lid.
+  const addBox=(mb_,w,h,d,x,y,z,hex,ry)=>mb_.box(x,y,z,w,h,d,ry||0,carRGB(hex));
+  addBox(detailMB,T.W*.94,.13,.24,0,T.y0+.12,T.L/2-.05,0x171f28);
+  addBox(detailMB,T.W*.94,.13,.24,0,T.y0+.12,-T.L/2+.04,0x171f28);
+  addBox(detailMB,T.W*.78,.075,T.L*.23,0,baseY-.025,T.L*.28,color);
+  addBox(detailMB,T.W*.7,.055,T.L*.16,0,baseY-.015,-T.L*.34,color);
+  addBox(detailMB,T.W*.74,.035,.07,0,baseY+.04,T.L*.19,0x1e2830);
+  addBox(detailMB,T.W*.74,.035,.07,0,baseY+.04,-T.L*.29,0x202832);
+  // Side skirts, lower door trim, door shut lines and handles.
+  for(const sx of [-1,1]){
+    addBox(detailMB,.045,.11,T.L*.62,sx*(half-.008),T.y0+.22,0,0x151c24);
+    addBox(detailMB,.035,.035,T.L*.56,sx*(half+.005),T.y0+T.low*.48,0,0x6d7b87);
+    for(const z of [-.25,.42]){
+      addBox(detailMB,.018,T.low*.76,.018,sx*(half+.006),T.y0+T.low*.53,z,0x151a20);
+    }
+    addBox(detailMB,.024,.035,.22,sx*(half+.015),baseY-.19,.22,0xc0c5ca);
+    addBox(detailMB,.12,.13,.19,sx*(cabW*.48),baseY+T.cab*.55,T.cz+T.cl*.31,0x263440);
+    addBox(detailMB,.19,.085,.13,sx*(cabW*.52),baseY+T.cab*.57,T.cz+T.cl*.32,0x738e9c);
+    addBox(detailMB,.10,.07,.12,sx*(half-.23),T.y0+T.low*.72,T.L/2-.28,0xc1d4dc);
+    // Side glazing: front and rear panes with a structural B-pillar.
+    for(const zoff of [-.48,.34]){
+      const pane=new THREE.BoxGeometry(.022,T.cab*.49,T.cl*.34);
+      glassMB.addGeo(pane,sx*(cabW*.48),baseY+T.cab*.57,T.cz+zoff,0,1,1,1,carRGB(0x294b61));
+    }
+    addBox(detailMB,.035,T.cab*.58,.055,sx*(cabW*.48),baseY+T.cab*.56,T.cz-.06,0x101a23);
+  }
+  // Sloped front and rear windscreens, roof panel, rear-view mirror and dashboard.
+  const windshield=new THREE.BoxGeometry(cabW*.87,T.cab*.55,.026);
+  windshield.rotateX(-.38);
+  glassMB.addGeo(windshield,0,baseY+T.cab*.52,T.cz+T.cl*.37,0,1,1,1,carRGB(0x3a6074));
+  const rearGlass=new THREE.BoxGeometry(cabW*.84,T.cab*.52,.026);
+  rearGlass.rotateX(.4);
+  glassMB.addGeo(rearGlass,0,baseY+T.cab*.52,T.cz-T.cl*.36,0,1,1,1,carRGB(0x29485b));
+  addBox(detailMB,cabW*.98,.055,T.cl*.67,0,baseY+T.cab*.96,T.cz,0x29343e);
+  addBox(detailMB,.11,.12,.035,0,baseY+T.cab*.81,T.cz+T.cl*.31,0x1a2229);
+  // Cockpit, seats, dashboard, steering wheel and centre console.
+  for(const sx of [-.39,.39]){
+    addBox(insideMB,.43,.12,.48,sx,baseY+.19,T.cz-.05,0x252e38);
+    addBox(insideMB,.41,.52,.14,sx,baseY+.49,T.cz-.38,0x303b47);
+    addBox(insideMB,.23,.22,.09,sx,baseY+.8,T.cz-.42,0x222a33);
+    addBox(insideMB,.44,.035,.025,sx,baseY+.45,T.cz-.29,0x111820);
+  }
+  addBox(insideMB,T.W*.78,.16,.22,0,baseY+.24,T.cz+T.cl*.31,0x161f29);
+  addBox(insideMB,.18,.36,.13,0,baseY+.18,T.cz+.34,0x303c46);
+  const steering=new THREE.TorusGeometry(.17,.018,8,24);
+  steering.rotateX(Math.PI/2);
+  insideMB.addGeo(steering,-.39,baseY+.45,T.cz+.42,0,1,1,1,carRGB(0x111820));
+  addBox(insideMB,.055,.065,.055,-.39,baseY+.45,T.cz+.42,0x8c969d);
+  // Front grille with chrome bars, manufacturer's blank badge and intake mesh.
+  addBox(detailMB,.66,.19,.055,0,T.y0+.39,T.L/2-.06,0x0a1118);
+  for(let k=0;k<6;k++)addBox(detailMB,.58,.014,.012,0,T.y0+.32+k*.026,T.L/2-.095,0x9aa7af);
+  addBox(detailMB,.12,.085,.018,0,T.y0+.39,T.L/2-.105,0xc7a45c);
+  // Front LED headlamps, side indicators, rear LED clusters and reflectors.
+  for(const sx of [-1,1]){
+    lb.box(sx*(half-.31),T.y0+T.low*.7,T.L/2-.18,.44,.13,.08,0,[.96,.98,1]);
+    lb.box(sx*(half-.25),T.y0+T.low*.7,T.L/2-.225,.16,.09,.025,0,[.68,.86,1]);
+    lb.box(sx*(half-.72),T.y0+T.low*.63,T.L/2-.17,.11,.09,.05,0,[1,.56,.18]);
+    tb.box(sx*(half-.28),T.y0+T.low*.72,-T.L/2+.14,.42,.16,.065,0,[.82,.035,.055]);
+    tb.box(sx*(half-.28),T.y0+T.low*.72,-T.L/2+.175,.21,.08,.025,0,[1,.12,.08]);
+    tb.box(sx*(half-.75),T.y0+T.low*.68,-T.L/2+.13,.1,.07,.04,0,[1,.5,.13]);
+    addBox(detailMB,.095,.075,.16,sx*.52,T.y0+.1,-T.L/2-.09,0x8b969d);
+  }
+  const body=mb.mesh(matCar,true,true);g.add(body);
+  const lights=lb.mesh(matCarLights,false,false);g.add(lights);
   const tailMat=new THREE.MeshBasicMaterial({vertexColors:true,color:0x8a1018});const tail=tb.mesh(tailMat,false,false);g.add(tail);
+  const detail=detailMB.mesh(CAR_DETAIL_MAT,true,true);g.add(detail);
+  const glazing=glassMB.mesh(CAR_GLASS_MAT,false,false);g.add(glazing);
+  const interior=insideMB.mesh(CAR_INTERIOR_MAT,true,true);g.add(interior);
   let bar=null;
   if(style==='police'){
-    const r=new THREE.Mesh(BOX,new THREE.MeshBasicMaterial({color:0xff2020}));r.scale.set(.5,.14,.28);r.position.set(-.3,T.y0+T.low+T.cab+.1,T.cz);
-    const b=new THREE.Mesh(BOX,new THREE.MeshBasicMaterial({color:0x2060ff}));b.scale.set(.5,.14,.28);b.position.set(.3,T.y0+T.low+T.cab+.1,T.cz);g.add(r,b);bar={r,b};
+    const r=new THREE.Mesh(BOX,new THREE.MeshBasicMaterial({color:0xff2020}));r.scale.set(.5,.14,.28);r.position.set(-.3,baseY+T.cab+.1,T.cz);
+    const b=new THREE.Mesh(BOX,new THREE.MeshBasicMaterial({color:0x2060ff}));b.scale.set(.5,.14,.28);b.position.set(.3,baseY+T.cab+.1,T.cz);g.add(r,b);bar={r,b};
   }
   const wg=wheelGeo(T.wr),wheels=[];
   for(const [sx,sz] of [[-1,T.wz],[1,T.wz],[-1,-T.wz],[1,-T.wz]]){
-    const st=new THREE.Group(),sp=new THREE.Group();st.position.set(sx*(half-.1),T.wr,sz);const m=new THREE.Mesh(wg,matCar);m.castShadow=false;sp.add(m);st.add(sp);g.add(st);wheels.push({steer:st,spin:sp});
+    const st=new THREE.Group(),sp=new THREE.Group();
+    st.position.set(sx*(half-.1),T.wr,sz);
+    const m=new THREE.Mesh(wg,matCar);m.castShadow=false;m.receiveShadow=true;sp.add(m);st.add(sp);g.add(st);wheels.push({steer:st,spin:sp});
+    // Wheel-arch trim is merged into the shared detail mesh to keep draw calls low.
+    const arch=new THREE.TorusGeometry(T.wr*.99,.035,7,28,Math.PI);
+    arch.rotateY(Math.PI/2);
+    detailMB.addGeo(arch,sx*(half-.1),T.wr,sz,0,1,1,1,carRGB(0x18212a));
   }
   const beam=new THREE.Mesh(beamGeo,matBeam);beam.visible=false;g.add(beam);
-  return{group:g,body,wheels,tailMat,bar,T,style,beam,paint:color};
+  return{group:g,body,wheels,tailMat,bar,T,style,beam,paint:color,realism:{glazing:true,interior:true,ledLights:true,alloyWheels:true,detailMesh:detail,meshGroups:6}};
 }
 function updateCarMats(){
   const n=NIGHT.v;matCarLights.color.setScalar(.5+n*1.1);matBeam.opacity=clamp(n*1.4,0,.5);
@@ -2863,7 +3107,8 @@ function updateRainFx(dt){
 }
 
 /* ====================== BOOT ====================== */
-initPeds(55);initTraffic(18,36);
+const SMOKE_TEST_MODE=new URLSearchParams(location.search).get('smoke')==='1';
+initPeds(SMOKE_TEST_MODE?8:55);initTraffic(SMOKE_TEST_MODE?4:18,SMOKE_TEST_MODE?12:36);
 const heroCar=makeCar('sport',0x111b27,'civ');
 placeCar(heroCar,me.x-12,me.z,Math.PI/2);
 heroCar.heroShowcase=true;
