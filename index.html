@@ -1927,9 +1927,9 @@ function buildRealCarModel(style,color){
   return{group,body:model,wheels,wheelAxis:'z',tailMat:null,bar,T,style,beam,paint:color,real:true,mixer,clips:REAL_ASSETS.car.animations||[]};
 }
 function setRealCarShadow(c,enabled){
-  if(!c||!c.m||!c.m.real||c._realShadow===enabled)return;
-  c.m.body.traverse(node=>{if(node.isMesh){node.castShadow=enabled;node.receiveShadow=false;}});
-  c._realShadow=enabled;
+  if(!c||!c.m||c._carShadow===enabled)return;
+  c.m.group.traverse(node=>{if(node.isMesh){node.castShadow=enabled;node.receiveShadow=false;}});
+  c._carShadow=enabled;
 }
 function updateCarAssetLod(c,d2){
   if(!REAL_ASSETS.car||!c||c.dead)return;
@@ -1941,10 +1941,10 @@ function updateCarAssetLod(c,d2){
     if(!c._realM)c._realM=buildRealCarModel(c.style,c.color);
     if(!c._realM)return;
     c._fallbackM=c.m;scene.remove(c._fallbackM.group);c.m=c._realM;scene.add(c.m.group);
-    c.m.group.position.set(c.x,c.y,c.z);c.m.group.rotation.y=c.h;c._realShadow=null;
+    c.m.group.position.set(c.x,c.y,c.z);c.m.group.rotation.y=c.h;c._carShadow=null;
   }else if(!wantReal&&c.m.real&&c._fallbackM){
     scene.remove(c.m.group);c.m=c._fallbackM;scene.add(c.m.group);
-    c.m.group.position.set(c.x,c.y,c.z);c.m.group.rotation.y=c.h;c._realShadow=null;
+    c.m.group.position.set(c.x,c.y,c.z);c.m.group.rotation.y=c.h;c._carShadow=null;
   }
   if(c.m.real)setRealCarShadow(c,c.driver==='player');
 }
@@ -2285,6 +2285,7 @@ function updPed(p,dt,dpl){
 function makeCar(style,color,kind,opts){
   const m=buildCar(style,color,opts);const T=CST[style];
   const c={m,style,T,color:color||0x78838b,kind:kind||'civ',x:0,z:0,y:0,h:0,vx:0,vz:0,steer:0,spin:0,hp:T.hp,driver:null,dead:false,burn:0,wreckT:0,brake:false,rad:T.W/2+.12,cir:[-(T.L/2-1),0,T.L/2-1],ai:null,stuck:0,smokeT:0,life:0,remote:false,taxi:!!(opts&&opts.taxi),sirenT:0,spd:0,fwd:0,hornT:0,_fallbackM:m,_realM:null};
+  setRealCarShadow(c,false);
   scene.add(m.group);return c;
 }
 function randCivCar(){
@@ -2413,7 +2414,7 @@ function explodeCar(c,byMe){
 function enterCar(c){
   if(c.dead||c.remote||me.car)return;
   if(c.driver==='ai'||c.driver==='cop'){const p=pedFromCar(c);if(c.kind==='cop')crime(Math.max(2,me.wanted),'Politsiya mashinasini o‘g‘irlash');else crime(Math.max(1,me.wanted),'Mashina o‘g‘irlash');}
-  c.driver='player';c.ai=null;me.car=c;me.hum.g.visible=false;me.invuln=.3;
+  c.driver='player';setRealCarShadow(c,true);c.ai=null;me.car=c;me.hum.g.visible=false;me.invuln=.3;
   c.m.beam.visible=true;objEvent('car');
   netPresenceDirty=true;
 }
@@ -2421,7 +2422,7 @@ function exitCar(){
   const c=me.car;if(!c)return;
   const lx=Math.cos(c.h),lz=-Math.sin(c.h);let x=c.x+lx*(c.T.W/2+1.0),z=c.z+lz*(c.T.W/2+1.0);
   const r=pushOut(x,z,.4,out1);x=r.x;z=r.z;
-  me.x=x;me.z=z;me.y=hAt(x,z);me.vy=0;me.h=c.h;me.yaw=c.h;c.driver=null;c.vx*=.9;c.vz*=.9;
+  me.x=x;me.z=z;me.y=hAt(x,z);me.vy=0;me.h=c.h;me.yaw=c.h;c.driver=null;setRealCarShadow(c,false);c.vx*=.9;c.vz*=.9;
   c.ai={d:AXES[Math.floor(Math.random()*4)],next:null,speed:rnd(10,14),node:-1,route:null,rt:0,reverse:0};c.driver=null;
   me.car=null;me.hum.g.visible=true;c.m.beam.visible=false;netPresenceDirty=true;
 }
