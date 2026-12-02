@@ -50,6 +50,25 @@ try {
   if (!worldLandmarks.mosque) throw new Error('The 3D mosque and minarets were not built.');
   if (!worldLandmarks.observationSpire) throw new Error('The 3D observation tower was not built.');
   if (!worldLandmarks.heroCar) throw new Error('The parked graphite sports car was not spawned into the world.');
+
+  const realism = await page.evaluate(() => {
+    const game = window.__game;
+    const player = game?.me?.hum?.realism;
+    const pedestrian = game?.PEDS?.find(p => p?.h?.realism)?.h?.realism;
+    const car = game?.CARS?.find(c => c?.m?.realism)?.m?.realism;
+    return { player, pedestrian, car };
+  });
+  if (!realism.player || realism.player.headFeatures < 10 || realism.player.articulatedLimbs !== 4) {
+    throw new Error('The player character is missing realistic face or articulated limb details.');
+  }
+  if (!realism.pedestrian || realism.pedestrian.headFeatures < 10) {
+    throw new Error('The pedestrian characters are not using the detailed human model.');
+  }
+  if (!realism.car || !realism.car.glazing || !realism.car.interior ||
+      !realism.car.ledLights || !realism.car.alloyWheels || realism.car.meshGroups < 6) {
+    throw new Error('The vehicle is missing glass, cabin, lighting or alloy-wheel details.');
+  }
+
   if (worldLandmarks.spawn.x !== -90 || worldLandmarks.spawn.z !== 90) {
     throw new Error('The player did not spawn at the cinematic city viewpoint.');
   }
@@ -82,7 +101,7 @@ try {
   if (!(await mobile.locator('#hud').isVisible())) throw new Error('Mobile HUD did not appear after starting.');
   if (errors.length) throw new Error('Browser JavaScript errors: ' + errors.join(' | '));
 
-  console.log('PASS: desktop menu, custom artwork, Three.js boot, start-game flow, HUD, mobile layout and mobile start flow.');
+  console.log('PASS: desktop and mobile play flows, 3D landmarks, detailed player/NPC models, and realistic vehicle detail groups.');
 } finally {
   await browser.close();
 }
