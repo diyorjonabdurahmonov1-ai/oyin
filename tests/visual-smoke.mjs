@@ -107,14 +107,23 @@ try {
   if (realModels.wheelAxis !== 'z' || !realModels.wheelSpinWorks || realModels.wheelParts.some(n => n < 12)) {
     throw new Error('The real car wheel assemblies are not spinning around their GLB axle axis.');
   }
-  const renderQuality = await page.evaluate(() => ({
-    pixelRatio: window.__game?.renderer?.getPixelRatio?.(),
-    pedestrianShadows: window.__game?.PEDS?.some(p => {
-      let casts = false; p.h.g.traverse(n => { if (n.isMesh && n.castShadow) casts = true; });
-      return casts;
-    }) || false
-  }));
-  if (renderQuality.pixelRatio > 1.25 || renderQuality.pedestrianShadows) {
+  const renderQuality = await page.evaluate(() => {
+    const game = window.__game;
+    let trafficCarShadows = false;
+    for (const c of (game?.CARS || [])) {
+      if (c.driver !== 'ai' || !c.m?.group) continue;
+      c.m.group.traverse(n => { if (n.isMesh && n.castShadow) trafficCarShadows = true; });
+    }
+    return {
+      pixelRatio: game?.renderer?.getPixelRatio?.(),
+      pedestrianShadows: game?.PEDS?.some(p => {
+        let casts = false; p.h.g.traverse(n => { if (n.isMesh && n.castShadow) casts = true; });
+        return casts;
+      }) || false,
+      trafficCarShadows
+    };
+  });
+  if (renderQuality.pixelRatio > 1.25 || renderQuality.pedestrianShadows || renderQuality.trafficCarShadows) {
     throw new Error('Performance quality settings are not applied: ' + JSON.stringify(renderQuality));
   }
   if (realModels.pedestrians < 8 || realModels.cars < 10) throw new Error('Smoke scene did not populate the expected pedestrians and vehicles.');
