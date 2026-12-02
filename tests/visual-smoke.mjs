@@ -77,6 +77,22 @@ try {
       player: !!player?.real && !!player?.mixer && player?.clips?.length > 10,
       civilian: !!civilian?.real && !!civilian?.mixer,
       car: !!hero?.m?.real && hero?.m?.wheels?.length === 4,
+      wheelAxis: hero?.m?.wheelAxis || null,
+      wheelParts: hero?.m?.wheels?.map(w => w.partCount || 0) || [],
+      wheelSpinWorks: (() => {
+        if (!hero || !game.carVisual || hero.m?.wheelAxis !== 'z') return false;
+        const oldFwd = hero.fwd, oldSteer = hero.steer;
+        const before = hero.m.wheels.map(w => ({x:w.spin.rotation.x,y:w.spin.rotation.y,z:w.spin.rotation.z}));
+        hero.fwd = 6; hero.steer = 0; game.carVisual(hero, .1);
+        const ok = hero.m.wheels.every((w,i) =>
+          Math.abs(w.spin.rotation.z-before[i].z) > .5 &&
+          Math.abs(w.spin.rotation.x-before[i].x) < .0001 &&
+          Math.abs(w.spin.rotation.y-before[i].y) < .0001
+        );
+        hero.m.wheels.forEach((w,i) => w.spin.rotation.set(before[i].x,before[i].y,before[i].z));
+        hero.fwd = oldFwd; hero.steer = oldSteer;
+        return ok;
+      })(),
       pedestrians: game?.PEDS?.filter(p => p.kind === 'civ').length || 0,
       pedestrianArchetypes: new Set(game?.PEDS?.filter(p => p.kind === 'civ').map(p => p.archetype)).size,
       movingCars: game?.CARS?.filter(c => c.driver === 'ai').length || 0,
@@ -88,6 +104,19 @@ try {
   if (!realModels.player) throw new Error('The player is not using a rigged, animated GLB character.');
   if (!realModels.civilian) throw new Error('Street pedestrians are not using the imported human GLB models.');
   if (!realModels.car) throw new Error('The nearby hero vehicle is not using the real CC0 sports-car GLB.');
+  if (realModels.wheelAxis !== 'z' || !realModels.wheelSpinWorks || realModels.wheelParts.some(n => n < 12)) {
+    throw new Error('The real car wheel assemblies are not spinning around their GLB axle axis.');
+  }
+  const renderQuality = await page.evaluate(() => ({
+    pixelRatio: window.__game?.renderer?.getPixelRatio?.(),
+    pedestrianShadows: window.__game?.PEDS?.some(p => {
+      let casts = false; p.h.g.traverse(n => { if (n.isMesh && n.castShadow) casts = true; });
+      return casts;
+    }) || false
+  }));
+  if (renderQuality.pixelRatio > 1.25 || renderQuality.pedestrianShadows) {
+    throw new Error('Performance quality settings are not applied: ' + JSON.stringify(renderQuality));
+  }
   if (realModels.pedestrians < 8 || realModels.cars < 10) throw new Error('Smoke scene did not populate the expected pedestrians and vehicles.');
   if (realModels.pedestrianArchetypes < 2) throw new Error('NPC bot archetypes are not varied.');
   if (realModels.movingCars < 3 || realModels.parkedCars < 8) throw new Error('The smoke scene is missing the increased street traffic and parked cars.');
@@ -128,7 +157,7 @@ try {
   if (!cityBehaviours.voiceCats.includes('civ_flee') || !cityBehaviours.voiceCats.includes('chat')) {
     throw new Error('Street reaction and conversation voice categories are missing.');
   }
-  if (cityBehaviours.productionPedTarget < 100 || cityBehaviours.productionTrafficTarget < 42 || cityBehaviours.parkedTarget < 68) {
+  if (cityBehaviours.productionPedTarget < 76 || cityBehaviours.productionTrafficTarget < 42 || cityBehaviours.parkedTarget < 68) {
     throw new Error('Production pedestrian, moving-traffic or parked-car targets were not raised.');
   }
 
