@@ -23,7 +23,7 @@ try {
     }
   });
 
-  const response = await page.goto('http://127.0.0.1:4173/', { waitUntil: 'domcontentloaded', timeout: 30000 });
+  const response = await page.goto('http://127.0.0.1:4173/?smoke=1', { waitUntil: 'domcontentloaded', timeout: 30000 });
   if (!response?.ok()) throw new Error('Game page returned HTTP ' + response?.status());
 
   await page.waitForFunction(() => window.THREE && document.querySelector('#go'), null, { timeout: 30000 });
@@ -86,7 +86,7 @@ try {
 
   const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   mobile.on('pageerror', error => errors.push(error.message));
-  const mobileResponse = await mobile.goto('http://127.0.0.1:4173/', { waitUntil: 'domcontentloaded', timeout: 30000 });
+  const mobileResponse = await mobile.goto('http://127.0.0.1:4173/?smoke=1', { waitUntil: 'domcontentloaded', timeout: 30000 });
   if (!mobileResponse?.ok()) throw new Error('Mobile game page returned HTTP ' + mobileResponse?.status());
   await mobile.waitForFunction(() => window.THREE && window.__game, null, { timeout: 30000 });
   if (!(await mobile.locator('#menu').isVisible())) throw new Error('Mobile main menu is not visible.');
