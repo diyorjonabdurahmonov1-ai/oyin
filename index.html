@@ -2637,7 +2637,7 @@ let trafficTarget=30;
 function carVisual(c,dt){
   const g=c.m.group;g.position.set(c.x,c.y,c.z);g.rotation.order='YXZ';g.rotation.y=c.h;g.rotation.x=-(c.pitch||0);
   const sp=c.fwd*dt/c.T.wr;
-  c.m.wheels.forEach((w,i)=>{if(c.m.real)w.spin.rotation.z+=sp;else w.spin.rotation.x+=sp;if(i<2)w.steer.rotation.y=-c.steer*.4;});
+  c.m.wheels.forEach((w,i)=>{if(c.m.real)w.spin.rotation.y+=sp;else w.spin.rotation.x+=sp;if(i<2)w.steer.rotation.y=-c.steer*.4;});
   if(c.m.tailMat)c.m.tailMat.color.setHex(c.brake?0xff3040:0x8a1018);
   if(c.m.bar){const on=c.siren&&!c.dead,ph=Math.floor(S.t*6)%2;c.m.bar.r.material.color.setHex(on&&ph?0xff2020:0x300808);c.m.bar.b.material.color.setHex(on&&!ph?0x2a6bff:0x081030);}
   if(c.m.beam)c.m.beam.visible=(c.driver!==null&&!c.dead)&&NIGHT.v>.2;
