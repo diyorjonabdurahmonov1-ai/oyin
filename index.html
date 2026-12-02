@@ -1194,7 +1194,7 @@ function rampH(x,z){
     }
     const t=mkTex(c);t.encoding=THREE.sRGBEncoding;return t;
   })();
-  const mosaicMaterial=new THREE.MeshStandardMaterial({map:mosaicTexture,roughness:.62,metalness:.16});
+  const mosaicMaterial=new THREE.MeshStandardMaterial({map:mosaicTexture,roughness:.62,metalness:.16,side:THREE.DoubleSide});
   const landmarkMats={
     stone:new THREE.MeshStandardMaterial({color:0xd9cbb7,map:limestoneTexture,roughness:.9}),
     lightStone:new THREE.MeshStandardMaterial({color:0xe8dbc5,map:limestoneTexture,roughness:.86}),
