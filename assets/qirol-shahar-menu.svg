@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" fill="none">
+<defs>
+  <linearGradient id="sky" x1="800" y1="0" x2="800" y2="900" gradientUnits="userSpaceOnUse"><stop stop-color="#070b1a"/><stop offset=".45" stop-color="#162b43"/><stop offset=".72" stop-color="#754b42"/><stop offset="1" stop-color="#e39b58"/></linearGradient>
+  <linearGradient id="horizon" x1="0" y1="0" x2="1600" y2="0"><stop stop-color="#e49b54" stop-opacity="0"/><stop offset=".5" stop-color="#ffc77c" stop-opacity=".9"/><stop offset="1" stop-color="#e49b54" stop-opacity="0"/></linearGradient>
+  <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#5bc8d1" stop-opacity=".8"/><stop offset="1" stop-color="#12243a" stop-opacity=".95"/></linearGradient>
+  <linearGradient id="road" x1="800" y1="500" x2="800" y2="900"><stop stop-color="#253747"/><stop offset="1" stop-color="#06090f"/></linearGradient>
+  <linearGradient id="car" x1="1080" y1="620" x2="1080" y2="840"><stop stop-color="#43566b"/><stop offset=".35" stop-color="#101927"/><stop offset="1" stop-color="#03060b"/></linearGradient>
+  <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff0c4"/><stop offset=".5" stop-color="#efa94d"/><stop offset="1" stop-color="#8d4f28"/></linearGradient>
+  <radialGradient id="sun"><stop stop-color="#ffd69a" stop-opacity=".95"/><stop offset="1" stop-color="#ff9d56" stop-opacity="0"/></radialGradient>
+  <radialGradient id="vignette"><stop offset=".45" stop-color="#06101e" stop-opacity="0"/><stop offset="1" stop-color="#03050b" stop-opacity=".8"/></radialGradient>
+  <filter id="blur"><feGaussianBlur stdDeviation="22"/></filter>
+  <filter id="glow"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <pattern id="windows" width="30" height="42" patternUnits="userSpaceOnUse"><rect x="5" y="7" width="11" height="19" rx="2" fill="#ffd28a" opacity=".5"/><rect x="20" y="7" width="5" height="19" rx="1" fill="#76c8d6" opacity=".25"/></pattern>
+</defs>
+<rect width="1600" height="900" fill="url(#sky)"/>
+<circle cx="1010" cy="420" r="210" fill="url(#sun)" filter="url(#blur)"/>
+<path d="M0 500 Q260 452 470 493T900 482T1600 460V610H0Z" fill="url(#horizon)" opacity=".24"/>
+<g opacity=".38" fill="#92aec0">
+ <circle cx="130" cy="126" r="1.5"/><circle cx="285" cy="184" r="1.2"/><circle cx="480" cy="90" r="1.3"/><circle cx="690" cy="160" r="1.1"/><circle cx="1210" cy="120" r="1.5"/><circle cx="1455" cy="210" r="1.2"/><circle cx="1360" cy="82" r="1"/>
+</g>
+<g fill="#0a1523" stroke="#3c7181" stroke-opacity=".35">
+ <path d="M0 495h75v-105h34v105h44V350h62v145h43V420h54v75h45V315h87v180h58V376h51v119h48V278h96v217h52V396h60v99h42V346h81v149h35V300h83v195h47V368h66v127h44V415h54v80h40V327h89v168h42v-116h69v116h62v-86h78v86h34v110H0Z"/>
+</g>
+<g opacity=".72">
+ <path d="M75 390h34v105H75zM215 350h62v145h-62zM375 315h87v180h-87zM578 278h96v217h-96zM779 346h81v149h-81zM945 300h83v195h-83zM1111 368h66v127h-66zM1265 327h89v168h-89zM1431 409h54v86h-54z" fill="url(#windows)"/>
+</g>
+<!-- skyline towers -->
+<g stroke="#4da5b6" stroke-opacity=".5">
+ <path d="M1200 495V250l32-54 30 54v245" fill="#0c1e30"/><path d="M1232 196V120" stroke="#f6c77e" stroke-width="3" filter="url(#glow)"/>
+ <path d="M1370 495V210l25-42 25 42v285" fill="#10283b"/><path d="M1395 168V108" stroke="#f3c27b" stroke-width="3"/>
+ <path d="M1060 495V285l22-32 22 32v210" fill="#112a3e"/>
+</g>
+<!-- illuminated turquoise dome and minarets -->
+<g>
+ <path d="M635 512V425h22v87M790 512V425h22v87" fill="#172b3b" stroke="#d19c58" stroke-width="3"/>
+ <path d="M622 425h48l-5-14h-38zM777 425h48l-5-14h-38z" fill="url(#gold)"/>
+ <path d="M666 512v-82q48-110 96 0v82z" fill="#146276" stroke="#e1b36f" stroke-width="5"/>
+ <path d="M676 430q86-120 172 0" stroke="#57d4dc" stroke-width="5" opacity=".4"/>
+ <path d="M754 316v-30m-9 30h18" stroke="#f3d49d" stroke-width="4"/>
+ <path d="M744 286q10-22 20 0" stroke="#f2c779" stroke-width="4"/>
+ <path d="M688 475h18m92 0h18M748 457h12" stroke="#f5ca82" stroke-width="4" opacity=".8"/>
+ <path d="M645 512h138" stroke="#e0ae69" stroke-width="5"/>
+</g>
+<!-- central landmark spire -->
+<g>
+ <path d="M910 494 950 188l40 306z" fill="#0b1b2c" stroke="#6dbbc3" stroke-opacity=".7" stroke-width="3"/>
+ <path d="M950 188V112" stroke="#f9d190" stroke-width="4" filter="url(#glow)"/>
+ <path d="M929 330h42M921 390h58M914 450h72" stroke="#e7b970" stroke-opacity=".65" stroke-width="3"/>
+ <path d="M950 112l-9 28h18z" fill="#f7d69d"/>
+</g>
+<!-- street lamps -->
+<g stroke="#e7b36b" stroke-width="6" stroke-linecap="round" fill="none">
+ <path d="M210 650V510q0-45 42-45h35"/><path d="M1360 645V492q0-42-42-42h-30"/>
+</g>
+<g fill="#ffe1a7" filter="url(#glow)"><ellipse cx="286" cy="465" rx="31" ry="8"/><ellipse cx="1287" cy="450" rx="31" ry="8"/></g>
+<!-- boulevard and reflections -->
+<path d="M0 900 595 500h410L1600 900z" fill="url(#road)"/>
+<path d="M0 900 595 500" stroke="#7bd2d5" stroke-opacity=".3" stroke-width="4"/>
+<path d="M1600 900 1005 500" stroke="#e7a85f" stroke-opacity=".3" stroke-width="4"/>
+<path d="M800 900 800 505" stroke="#ffcf8d" stroke-opacity=".65" stroke-width="3" stroke-dasharray="38 32"/>
+<path d="M700 900 766 505M900 900 834 505" stroke="#a0bbc6" stroke-opacity=".12" stroke-width="2"/>
+<g filter="url(#blur)" opacity=".5">
+ <path d="M260 705h290l-90 18H180z" fill="#e58c4e"/><path d="M1170 680h250l150 20h-400z" fill="#5cc9d3"/>
+ <path d="M630 620h330l-110 15H520z" fill="#e9b96d"/>
+</g>
+<!-- distant traffic -->
+<g>
+ <path d="M486 560h70l18 23h-106z" fill="#182536"/><path d="M490 560h52l10 15h-70z" fill="url(#glass)"/><path d="M478 578h12v5h-12m87-5h12v5h-12" fill="#ff514a" filter="url(#glow)"/>
+ <path d="M1080 548h56l16 20h-90z" fill="#142236"/><path d="M1088 549h38l10 13h-57z" fill="url(#glass)"/><path d="M1067 566h10v5h-10m77-5h10v5h-10" fill="#ff514a"/>
+</g>
+<!-- foreground graphite performance sedan -->
+<g transform="translate(1040 610)">
+ <ellipse cx="70" cy="212" rx="305" ry="40" fill="#02050b" opacity=".82" filter="url(#blur)"/>
+ <path d="M-165 155q18-68 90-91l62-67q31-31 103-34h91q61 4 99 48l53 63q51 20 69 75l-4 56q-10 27-46 30H-142q-32-3-38-32z" fill="url(#car)" stroke="#71899a" stroke-opacity=".7" stroke-width="4"/>
+ <path d="M-72 62-8 1q23-21 87-21h75q43 2 71 34l39 48z" fill="url(#glass)" stroke="#7598a9" stroke-width="4"/>
+ <path d="M83-18v86M-6 1-35 68" stroke="#98b3c1" stroke-opacity=".55" stroke-width="4"/>
+ <path d="M-164 151q40-22 78-11l-5 29q-38 18-76-2zM320 151q-43-22-80-11l5 29q38 18 78-2z" fill="#f04448" filter="url(#glow)"/>
+ <path d="M-156 178q220 38 468 0" stroke="#e1a95d" stroke-opacity=".58" stroke-width="4"/>
+ <path d="M-122 206h35m20 0h35m230 0h35m20 0h35" stroke="#899aa4" stroke-width="7" stroke-linecap="round"/>
+ <g fill="#05080d" stroke="#738895" stroke-width="8"><circle cx="-89" cy="190" r="51"/><circle cx="246" cy="190" r="51"/></g>
+ <g fill="#9ab5bf" opacity=".8"><circle cx="-89" cy="190" r="18"/><circle cx="246" cy="190" r="18"/></g>
+ <path d="M-110 190h42m-21-21v42M225 190h42m-21-21v42" stroke="#314c60" stroke-width="5"/>
+</g>
+<!-- rain streaks -->
+<g stroke="#b8d5e4" stroke-opacity=".24" stroke-width="2">
+ <path d="m95 90-17 52m220-8-14 43m380-76-13 42m190-10-15 51m450-82-17 54m210-40-15 48m-90 100-16 48m-980-8-15 48"/>
+</g>
+<rect width="1600" height="900" fill="url(#vignette)"/>
+</svg>
