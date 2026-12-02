@@ -43,7 +43,8 @@ try {
     return {
       image: getComputedStyle(el, '::before').backgroundImage,
       live3DCanvas: !!canvas && canvas.width >= 640 && canvas.height >= 360 &&
-        getComputedStyle(canvas).display !== 'none'
+        getComputedStyle(canvas).display !== 'none' &&
+        getComputedStyle(el).backgroundColor === 'rgba(0, 0, 0, 0)'
     };
   });
   if (menuBackdrop.image.includes('qirol-shahar-menu.svg') || !menuBackdrop.live3DCanvas) {
