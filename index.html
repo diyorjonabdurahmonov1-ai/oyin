@@ -3107,7 +3107,8 @@ function updateRainFx(dt){
 }
 
 /* ====================== BOOT ====================== */
-initPeds(55);initTraffic(18,36);
+const SMOKE_TEST_MODE=new URLSearchParams(location.search).get('smoke')==='1';
+initPeds(SMOKE_TEST_MODE?8:55);initTraffic(SMOKE_TEST_MODE?4:18,SMOKE_TEST_MODE?12:36);
 const heroCar=makeCar('sport',0x111b27,'civ');
 placeCar(heroCar,me.x-12,me.z,Math.PI/2);
 heroCar.heroShowcase=true;
