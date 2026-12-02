@@ -29,8 +29,10 @@ try {
   await page.waitForFunction(() => window.THREE && document.querySelector('#go'), null, { timeout: 30000 });
   try {
     await page.waitForFunction(() => window.__game, null, { timeout: 30000 });
+    await page.waitForFunction(() => window.__realAssetsReady === true, null, { timeout: 120000 });
   } catch (error) {
-    throw new Error('Game engine did not finish booting: ' + error.message +
+    throw new Error('Game or real GLB assets did not finish loading: ' + error.message +
+      '\nAsset error: ' + (await page.evaluate(() => window.__realAssetError || 'none')) +
       '\nBrowser errors: ' + errors.join(' | ') +
       '\nFailed requests: ' + failedRequests.join(' | '));
   }
@@ -51,23 +53,25 @@ try {
   if (!worldLandmarks.observationSpire) throw new Error('The 3D observation tower was not built.');
   if (!worldLandmarks.heroCar) throw new Error('The parked graphite sports car was not spawned into the world.');
 
-  const realism = await page.evaluate(() => {
+  const realModels = await page.evaluate(() => {
     const game = window.__game;
-    const player = game?.me?.hum?.realism;
-    const pedestrian = game?.PEDS?.find(p => p?.h?.realism)?.h?.realism;
-    const car = game?.CARS?.find(c => c?.m?.realism)?.m?.realism;
-    return { player, pedestrian, car };
+    const player = game?.me?.hum;
+    const civilian = game?.PEDS?.find(p => p?.kind === 'civ' && p?.h?.real)?.h;
+    const hero = game?.CARS?.find(c => c?.heroShowcase);
+    return {
+      peopleTemplates: game?.realAssets?.people?.length || 0,
+      player: !!player?.real && !!player?.mixer && player?.clips?.length > 10,
+      civilian: !!civilian?.real && !!civilian?.mixer,
+      car: !!hero?.m?.real && hero?.m?.wheels?.length === 4,
+      pedestrians: game?.PEDS?.filter(p => p.kind === 'civ').length || 0,
+      cars: game?.CARS?.length || 0
+    };
   });
-  if (!realism.player || realism.player.headFeatures < 10 || realism.player.articulatedLimbs !== 4) {
-    throw new Error('The player character is missing realistic face or articulated limb details.');
-  }
-  if (!realism.pedestrian || realism.pedestrian.headFeatures < 10) {
-    throw new Error('The pedestrian characters are not using the detailed human model.');
-  }
-  if (!realism.car || !realism.car.glazing || !realism.car.interior ||
-      !realism.car.ledLights || !realism.car.alloyWheels || realism.car.meshGroups < 6) {
-    throw new Error('The vehicle is missing glass, cabin, lighting or alloy-wheel details.');
-  }
+  if (realModels.peopleTemplates < 5) throw new Error('Fewer than five real human GLB templates were loaded.');
+  if (!realModels.player) throw new Error('The player is not using a rigged, animated GLB character.');
+  if (!realModels.civilian) throw new Error('Street pedestrians are not using the imported human GLB models.');
+  if (!realModels.car) throw new Error('The nearby hero vehicle is not using the real CC0 sports-car GLB.');
+  if (realModels.pedestrians < 8 || realModels.cars < 10) throw new Error('Smoke scene did not populate the expected pedestrians and vehicles.');
 
   if (worldLandmarks.spawn.x !== -90 || worldLandmarks.spawn.z !== 90) {
     throw new Error('The player did not spawn at the cinematic city viewpoint.');
@@ -89,6 +93,7 @@ try {
   const mobileResponse = await mobile.goto('http://127.0.0.1:4173/?smoke=1', { waitUntil: 'domcontentloaded', timeout: 30000 });
   if (!mobileResponse?.ok()) throw new Error('Mobile game page returned HTTP ' + mobileResponse?.status());
   await mobile.waitForFunction(() => window.THREE && window.__game, null, { timeout: 30000 });
+  await mobile.waitForFunction(() => window.__realAssetsReady === true, null, { timeout: 120000 });
   if (!(await mobile.locator('#menu').isVisible())) throw new Error('Mobile main menu is not visible.');
   const startButton = await mobile.locator('#go').boundingBox();
   if (!startButton || startButton.x < 0 || startButton.y < 0 ||
@@ -101,7 +106,7 @@ try {
   if (!(await mobile.locator('#hud').isVisible())) throw new Error('Mobile HUD did not appear after starting.');
   if (errors.length) throw new Error('Browser JavaScript errors: ' + errors.join(' | '));
 
-  console.log('PASS: desktop and mobile play flows, 3D landmarks, detailed player/NPC models, and realistic vehicle detail groups.');
+  console.log('PASS: desktop and mobile play flows, five free rigged human GLBs, real CC0 car GLB, crowd density, 3D landmarks and game controls.');
 } finally {
   await browser.close();
 }
