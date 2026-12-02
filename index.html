@@ -1873,7 +1873,7 @@ function buildRealCarModel(style,color){
 }
 function updateCarAssetLod(c,d2){
   if(!REAL_ASSETS.car||!c||c.dead)return;
-  const wantReal=c.driver==='player'||d2<58*58;
+  const wantReal=c.driver==='player'||d2<45*45;
   if(wantReal&&!c.m.real){
     if(!c._realM)c._realM=buildRealCarModel(c.style,c.color);
     if(!c._realM)return;
@@ -1974,7 +1974,7 @@ const AU={ctx:null,on:false,station:0,
   },
   update(dt,car,rpm,thr,slip,sirenGain,siren){
     if(!this.ctx||!this.o1)return;const t=this.ctx.currentTime;
-    if(car){const f=24+rpm/60*1.85;this.o1.frequency.setTargetAtTime(f,t,.09);this.o2.frequency.setTargetAtTime(f*.5,t,.09);this.lp.frequency.setTargetAtTime(220+rpm*.22+thr*310,t,.12);this.eg.gain.setTargetAtTime(.035+thr*.055,t,.14);}
+    if(car){const f=24+rpm/60*1.85;this.o1.frequency.setTargetAtTime(f,t,.09);this.o2.frequency.setTargetAtTime(f*.5,t,.09);this.lp.frequency.setTargetAtTime(220+rpm*.22+thr*310,t,.12);this.eg.gain.setTargetAtTime(EngineAudio.ready?.012+thr*.02:.035+thr*.055,t,.14);}
     else this.eg.gain.setTargetAtTime(0,t,.1);
     this.skid.g.gain.setTargetAtTime(clamp(slip,0,1)*.055,t,.12);
     this.amb.g.gain.setTargetAtTime(NIGHT.inside?0:.009,t,1.0);
@@ -1989,6 +1989,113 @@ const AU={ctx:null,on:false,station:0,
   cash(){if(!this.ctx)return;const c=this.ctx,t=c.currentTime;[880,1320].forEach((f,i)=>{const o=c.createOscillator(),g=c.createGain();o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(.15,t+i*.08);g.gain.exponentialRampToValueAtTime(.001,t+i*.08+.25);o.connect(g);g.connect(this.master);o.start(t+i*.08);o.stop(t+i*.08+.3);});}
 };
 
+
+
+/* ====================== SAMPLE-BASED VEHICLE ENGINE AUDIO ====================== */
+/* Six CC0 RPM loops are crossfaded by speed and throttle, spatialized per vehicle. */
+const ENGINE_LOOP_FILES=[
+  'assets/audio/engine/loop_0.wav',
+  'assets/audio/engine/loop_1_0.wav',
+  'assets/audio/engine/loop_2_0.wav',
+  'assets/audio/engine/loop_3_0.wav',
+  'assets/audio/engine/loop_4_0.wav',
+  'assets/audio/engine/loop_5_0.wav'
+];
+const EngineAudio={
+  loading:false,ready:false,error:null,buffers:[],channels:[],
+  async load(){
+    if(this.loading||this.ready||!AU.ctx)return;
+    this.loading=true;
+    try{
+      const buffers=await Promise.all(ENGINE_LOOP_FILES.map(async url=>{
+        const response=await fetch(url);
+        if(!response.ok)throw new Error('Engine sample '+url+' returned HTTP '+response.status);
+        return AU.ctx.decodeAudioData(await response.arrayBuffer());
+      }));
+      if(buffers.length!==6)throw new Error('All six engine RPM loops are required.');
+      this.buffers=buffers;
+      this.channels=Array.from({length:4},()=>this.makeChannel());
+      this.ready=true;
+      window.__engineAudioReady=true;
+    }catch(error){
+      this.error=String(error&&error.message||error);
+      console.warn('Vehicle sample audio unavailable; procedural engine fallback remains active.',error);
+    }finally{
+      this.loading=false;
+    }
+  },
+  makeChannel(){
+    const ctx=AU.ctx;
+    const panner=ctx.createPanner();
+    panner.panningModel='HRTF';panner.distanceModel='linear';
+    panner.refDistance=7;panner.maxDistance=100;panner.rolloffFactor=1;
+    const filter=ctx.createBiquadFilter();
+    filter.type='lowpass';filter.frequency.value=7600;filter.Q.value=.55;
+    panner.connect(filter);filter.connect(AU.master);
+    const loops=this.buffers.map((buffer,index)=>{
+      const source=ctx.createBufferSource();
+      source.buffer=buffer;source.loop=true;source.playbackRate.value=.92;
+      const gain=ctx.createGain();gain.gain.value=index===0?.12:0;
+      source.connect(gain);gain.connect(panner);source.start();
+      return{source,gain};
+    });
+    return{panner,filter,loops,car:null,throttle:0,speed:0};
+  },
+  setPosition(panner,x,y,z){
+    if(panner.positionX){
+      panner.positionX.setTargetAtTime(x,AU.ctx.currentTime,.04);
+      panner.positionY.setTargetAtTime(y,AU.ctx.currentTime,.04);
+      panner.positionZ.setTargetAtTime(z,AU.ctx.currentTime,.04);
+    }else panner.setPosition(x,y,z);
+  },
+  update(dt){
+    if(!this.ready||!AU.ctx||AU.ctx.state!=='running')return;
+    const listener=camera.position;
+    const playerCar=me.car&&!me.car.dead?me.car:null;
+    const nearby=CARS
+      .filter(c=>c.driver==='ai'&&!c.dead&&c.m&&c.m.group&&c.m.group.visible)
+      .map(c=>({car:c,d2:dist2(c.x,c.z,listener.x,listener.z)}))
+      .filter(item=>item.d2<100*100)
+      .sort((a,b)=>a.d2-b.d2)
+      .slice(0,playerCar?3:4);
+    const selected=playerCar?[playerCar,...nearby.map(item=>item.car)]:nearby.map(item=>item.car);
+    const now=AU.ctx.currentTime;
+    for(let channelIndex=0;channelIndex<this.channels.length;channelIndex++){
+      const channel=this.channels[channelIndex],car=selected[channelIndex];
+      if(!car){
+        channel.car=null;
+        for(const loop of channel.loops)loop.gain.gain.setTargetAtTime(0,now,.16);
+        continue;
+      }
+      const isPlayer=car===playerCar;
+      const distance=Math.sqrt(dist2(car.x,car.z,listener.x,listener.z));
+      const distanceGain=isPlayer?.68:(clamp(1-distance/92,0,1)*.24);
+      const throttle=isPlayer
+        ?clamp(Math.abs(inputs().thr),0,1)
+        :clamp(car.spd/Math.max(car.T.vmax,1)*.72+(car.ai&&car.ai.speed>car.spd?.12:0),0,1);
+      const speed=clamp(car.spd/Math.max(car.T.vmax,1),0,1);
+      channel.throttle+=(throttle-channel.throttle)*Math.min(1,dt*5);
+      channel.speed+=(speed-channel.speed)*Math.min(1,dt*3);
+      const rpm=clamp(channel.throttle*.55+Math.min(channel.speed*1.1,.6),0,1);
+      const samplePosition=rpm*(channel.loops.length-1);
+      const lower=Math.floor(samplePosition);
+      const upper=Math.min(channel.loops.length-1,lower+1);
+      const blend=samplePosition-lower;
+      const totalGain=(.16+channel.throttle*.34+channel.speed*.06)*distanceGain;
+      for(let i=0;i<channel.loops.length;i++){
+        let weight=0;
+        if(i===lower)weight=1-blend;
+        else if(i===upper)weight=blend;
+        const loop=channel.loops[i];
+        loop.gain.gain.setTargetAtTime(totalGain*weight,now,.07);
+        loop.source.playbackRate.setTargetAtTime(.92*(1+channel.throttle*.08),now,.09);
+      }
+      this.setPosition(channel.panner,car.x,car.y+.65,car.z);
+      channel.filter.frequency.setTargetAtTime(isPlayer?2600:7600,now,.18);
+      channel.car=car;
+    }
+  }
+};
 
 /* ====================== GAME STATE ====================== */
 const WEAP=[
@@ -2017,9 +2124,16 @@ function ringPt(b,s,off){
   return[x-dz*off,z+dx*off,dx,dz];
 }
 function makePed(kind){
-  const h=kind==='cop'?buildHuman({skin:pick(SKINS),hair:0x15110d,shirt:0x18365c,pants:0x14203f,cap:0x14203f,belt:0x000000,uniform:true}):randHuman();
+  const officerLook={skin:pick(SKINS),hair:0x15110d,shirt:0x18365c,pants:0x14203f,cap:0x14203f,belt:0x000000,uniform:true};
+  const archetype=kind==='cop'?'officer':pick(['commuter','commuter','shopper','talker','jogger','tourist']);
+  // Newly spawned people use the same rigged GLB roster as the player and existing pedestrians.
+  const h=REAL_ASSETS.people.length
+    ?makeRealHuman(kind==='cop'?{shirt:0x18365c,uniform:true}:{})
+    :(kind==='cop'?buildHuman(officerLook):randHuman());
   scene.add(h.g);if(kind==='cop')setHumanWeapon(h,1);
-  return{h,kind,x:0,z:0,y:0,rot:0,hp:kind==='cop'?100:40,state:'walk',t:0,b:null,s:0,dir:Math.random()<.5?1:-1,spd:rnd(1.1,1.6),off:rnd(-.8,.8),fireT:rnd(.5,1.5),wait:0,dead:false,fx:0,fz:0,stun:0,stuck:0,gone:false};
+  const walkingSpeed=kind==='cop'?rnd(1.1,1.6)
+    :(archetype==='jogger'?rnd(4.8,5.5):(archetype==='tourist'?rnd(.8,1.1):rnd(1.15,1.75)));
+  return{h,kind,archetype,x:0,z:0,y:0,rot:0,hp:kind==='cop'?100:40,state:'walk',t:0,b:null,s:0,dir:Math.random()<.5?1:-1,spd:walkingSpeed,off:rnd(-.8,.8),fireT:rnd(.5,1.5),wait:0,dead:false,fx:0,fz:0,stun:0,stuck:0,gone:false,chatAt:-99,reactAt:0};
 }
 function placePedRing(p){
   const b=pick(BLOCKS);p.b=b;p.s=Math.random()*272;const r=ringPt(b,p.s,p.off);p.x=r[0];p.z=r[1];p.y=.18;p.state='walk';p.dead=false;p.hp=40;p.t=0;p.stun=0;
@@ -2040,7 +2154,10 @@ function killPed(p,byMe){
 }
 function damagePed(p,d,byMe,head){
   if(p.dead)return;p.hp-=d*(head?2.4:1);
-  if(p.kind==='civ'){p.state='flee';p.t=0;const a=Math.atan2(p.x-me.x,p.z-me.z);p.fx=Math.sin(a);p.fz=Math.cos(a);if(byMe)crime(1,'Fuqaroga hujum');}
+  if(p.kind==='civ'){
+    p.state='flee';p.t=0;const a=Math.atan2(p.x-me.x,p.z-me.z);p.fx=Math.sin(a);p.fz=Math.cos(a);
+    if(byMe){voxSay('civ_hit',p.x,p.y+1.6,p.z,{key:p,gcd:'civ-hit',gcdT:2.8,vol:.9});crime(1,'Fuqaroga hujum');}
+  }
   if(p.kind==='cop'&&byMe)crime(Math.max(2,me.wanted),'Politsiyaga hujum');
   if(p.hp<=0)killPed(p,byMe);
 }
@@ -2079,7 +2196,8 @@ function updPed(p,dt,dpl){
     else{
       p.s+=p.dir*p.spd*dt;spd=p.spd;const r=ringPt(p.b,p.s,p.off);const tx=r[2]*p.dir,tz=r[3]*p.dir;
       p.x=damp(p.x,r[0],8,dt);p.z=damp(p.z,r[1],8,dt);p.rot=dampAng(p.rot,Math.atan2(tx,tz),6,dt);
-      if(Math.random()<dt*.04)p.wait=rnd(2,6);
+      const pauseChance=p.archetype==='tourist'?.085:(p.archetype==='talker'?.055:.035);
+      if(Math.random()<dt*pauseChance)p.wait=p.archetype==='tourist'?rnd(3,7):rnd(1.5,4.5);
     }
   }
   if(p.state!=='walk'||p.kind==='cop'){const r=pushOut(p.x,p.z,.38,out1);p.x=r.x;p.z=r.z;}
@@ -2722,18 +2840,18 @@ function updPeds(dt){
   }
   /* ko'cha suhbatlari */
   me.chatT=(me.chatT||rnd(2,4))-dt;
-  if(me.chatT<=0&&!me.interior&&S.state==='play'){me.chatT=rnd(3.2,5.8);let best=null,bd=1e9;for(const p of PEDS){if(p.dead||p.gone||p.kind!=='civ'||p.state!=='walk')continue;const dd=Math.hypot(p.x-me.x,p.z-me.z);if(dd>3&&dd<16&&dd<bd&&S.t-(p.chatAt||-99)>40){bd=dd;best=p;}}if(best){
+  if(me.chatT<=0&&!me.interior&&S.state==='play'){me.chatT=rnd(3.2,5.8);let best=null,bd=1e9;for(const p of PEDS){if(p.dead||p.gone||p.kind!=='civ'||p.state!=='walk')continue;const dd=Math.hypot(p.x-me.x,p.z-me.z),score=dd-(p.archetype==='talker'?3:0);if(dd>3&&dd<21&&score<bd&&S.t-(p.chatAt||-99)>35){bd=score;best=p;}}if(best){
       best.chatAt=S.t;const jk=Math.random()<.22;
       voxSay(jk?'joke':'chat',best.x,best.y+1.6,best.z,{key:best,gcd:'street-chat',gcdT:2.4,vol:.82});
       // A nearby passer-by sometimes answers, laughs or reacts to the first speaker.
       const reply=PEDS.find(p=>p!==best&&!p.dead&&!p.gone&&p.kind==='civ'&&p.state==='walk'&&dist2(p.x,p.z,best.x,best.z)<9&&(S.t-(p.chatAt||-99)>18));
       if(reply&&Math.random()<.58){
-        reply.chatAt=S.t+1.5;const rx=reply.x,ry=reply.y,rz=reply.z;
-        setTimeout(()=>{if(S.state==='play'&&!reply.dead)voxSay(jk?'laugh':'chat',rx,ry+1.6,rz,{key:reply,gcd:'street-reply',gcdT:2.8,vol:.72});},900+rnd(300,1100));
+        reply.chatAt=S.t+1.5;
+        setTimeout(()=>{if(S.state==='play'&&!S.paused&&!reply.dead&&!reply.gone&&dist2(reply.x,reply.z,me.x,me.z)<55*55&&dist2(reply.x,reply.z,best.x,best.z)<36)voxSay(jk?'laugh':'chat',reply.x,reply.y+1.6,reply.z,{key:reply,gcd:'street-reply',gcdT:2.8,vol:.72});},900+rnd(300,1100));
       }
     }}
   me.pSpawn=(me.pSpawn||0)-dt;
-  if(civ<(SMOKE_TEST_MODE?8:85)&&me.pSpawn<=0){me.pSpawn=.45;const p=makePed('civ');placePedRing(p);if(dist2(p.x,p.z,me.x,me.z)<70*70){scene.remove(p.h.g);}else PEDS.push(p);}
+  if(civ<(SMOKE_TEST_MODE?8:100)&&me.pSpawn<=0){me.pSpawn=.45;const p=makePed('civ');placePedRing(p);if(dist2(p.x,p.z,me.x,me.z)<70*70){scene.remove(p.h.g);}else PEDS.push(p);}
 }
 
 /* ====================== MULTIPLAYER ====================== */
@@ -3258,7 +3376,7 @@ $('go').onclick=()=>{
   toast('Xush kelibsiz, '+myName+'!');setTimeout(()=>{try{if(!isTouch&&!ptr.noLock){const r=canvasEl.requestPointerLock();if(r&&r.catch)r.catch(()=>{ptr.noLock=true;});}}catch(e){ptr.noLock=true;}},50);
 };
 function toMenu(){S.state='menu';$('menu').hidden=false;$('hud').hidden=true;$('touch').hidden=true;$('pause').hidden=true;if(document.pointerLockElement)document.exitPointerLock();bigMsg('');}
-addEventListener('pointerdown',()=>{AU.init();VOX.load();},{once:true});addEventListener('keydown',()=>{AU.init();VOX.load();},{once:true});
+addEventListener('pointerdown',()=>{AU.init();VOX.load();EngineAudio.load();},{once:true});addEventListener('keydown',()=>{AU.init();VOX.load();EngineAudio.load();},{once:true});
 
 /* ====================== MAIN LOOP ====================== */
 let sunSnap=new V3(),skyT=0,voiceVT=0;const VOICE_FULL=1.2,VOICE_MAX=3.2; /* metr: yaqinda baland, 3 metrdan keyin eshitilmaydi */
@@ -3305,6 +3423,7 @@ function frame(now){
     if(play)updHUD(dt);
     flushPaint(dt);VOX.listen();if(play){updCoins(dt);updFun(dt);}
     AU.update(dt,!!me.car,me.car?900+((me.car.spd/me.car.T.vmax*5.5)%1)*.75*5600+.25*5600:900,me.car?inputs().thr:0,me.car&&me.car.slip>.2&&me.car.spd>9?me.car.slip*2:0,(()=>{let m=1e9;if(me.wanted>0)for(const c of CARS)if(c.kind==='cop'&&c.siren&&!c.dead){const d=Math.hypot(c.x-me.x,c.z-me.z);if(d<m)m=d;}return m<1e9?clamp(1-m/160,0,1):0;})(),true);
+    EngineAudio.update(dt);
   }
   if(!window.__noRender)renderer.render(scene,camera);
 }
@@ -3324,8 +3443,8 @@ function updateRainFx(dt){
 
 /* ====================== BOOT ====================== */
 const SMOKE_TEST_MODE=new URLSearchParams(location.search).get('smoke')==='1';
-trafficTarget=SMOKE_TEST_MODE?4:30;
-initPeds(SMOKE_TEST_MODE?8:75);initTraffic(SMOKE_TEST_MODE?4:26,SMOKE_TEST_MODE?12:50);
+trafficTarget=SMOKE_TEST_MODE?4:42;
+initPeds(SMOKE_TEST_MODE?8:88);initTraffic(SMOKE_TEST_MODE?4:40,SMOKE_TEST_MODE?12:68);
 const heroCar=makeCar('sport',0x111b27,'civ');
 placeCar(heroCar,me.x-12,me.z,Math.PI/2);
 heroCar.heroShowcase=true;
@@ -3359,7 +3478,7 @@ async function loadFreeRealAssets(){
   return REAL_ASSETS;
 }
 
-window.__game={realAssets:REAL_ASSETS,updPed,copCar,scare,voiceCats:Object.keys(VOXF),trafficTarget,pedTarget:SMOKE_TEST_MODE?8:85,productionTrafficTarget:30,productionPedTarget:85,playEmote,COINS,RAMPS,rampH,stepCar:null,VOX,gRecs,openPaint,AU,dotMesh,COL,rayWall,selectWeapon,doTag,gcount:()=>gN,S,me,CARS,PEDS,SPECIALS,K,ptr,startRace:null,enterShop,leaveShop,enterCar,exitCar,crime,hurtMe,act,REMOTE,syncPeers,rayWorld,spawnCopsAt,NIGHT,openShop,startRob,fireWeapon,cam,OBJS};
+window.__game={realAssets:REAL_ASSETS,updPed,copCar,scare,damagePed,makePed,voiceCats:Object.keys(VOXF),trafficTarget,pedTarget:SMOKE_TEST_MODE?8:100,productionTrafficTarget:42,productionParkedTarget:68,productionPedTarget:100,playEmote,COINS,RAMPS,rampH,stepCar:null,VOX,EngineAudio,gRecs,openPaint,AU,dotMesh,COL,rayWall,selectWeapon,doTag,gcount:()=>gN,S,me,CARS,PEDS,SPECIALS,K,ptr,startRace:null,enterShop,leaveShop,enterCar,exitCar,crime,hurtMe,act,REMOTE,syncPeers,rayWorld,spawnCopsAt,NIGHT,openShop,startRob,fireWeapon,cam,OBJS};
 window.__realAssetsPromise=loadFreeRealAssets().catch(error=>{
   REAL_ASSETS.error=String(error&&error.message||error);REAL_ASSETS.loading=false;
   window.__realAssetError=REAL_ASSETS.error;console.error('Free GLB asset load failed:',error);
