@@ -123,7 +123,22 @@ try {
   }
 
   await page.locator('#nick').fill('SmokeTest');
-  await page.locator('#go').click();
+  const startHit = await page.locator('#go').evaluate(button => {
+    const rect = button.getBoundingClientRect();
+    const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+    return {
+      visible: !!(rect.width && rect.height) && getComputedStyle(button).visibility !== 'hidden',
+      hitIsButton: hit === button || button.contains(hit),
+      hitTag: hit?.tagName || null,
+      hitId: hit?.id || null,
+      pointerEvents: getComputedStyle(button).pointerEvents
+    };
+  });
+  if (!startHit.visible || !startHit.hitIsButton || startHit.pointerEvents === 'none') {
+    throw new Error('Start button is covered or not clickable: ' + JSON.stringify(startHit));
+  }
+  await page.screenshot({ path: 'artifacts/menu-before-start.png' });
+  await page.locator('#go').click({ timeout: 15000 });
   await page.waitForFunction(() => window.__game && window.__game.S?.state === 'play', null, { timeout: 20000 });
   if (await page.locator('#menu').isVisible()) throw new Error('Main menu did not close after starting.');
   if (!(await page.locator('#hud').isVisible())) throw new Error('In-game HUD did not become visible.');
