@@ -3339,15 +3339,18 @@ async function loadFreeRealAssets(){
   if(!THREE.GLTFLoader||!THREE.SkeletonUtils||!THREE.SkeletonUtils.clone)throw new Error('GLTFLoader or SkeletonUtils failed to load.');
   const loader=new THREE.GLTFLoader();
   const load=url=>new Promise((resolve,reject)=>loader.load(url,gltf=>resolve(gltf),undefined,reject));
-  const peopleFiles=['random_1','random_2','random_4','random_6','random_8'];
-  const loaded=await Promise.all(peopleFiles.map(async name=>{
-    try{return{name,...await load('assets/people/'+name+'.glb')};}
-    catch(error){console.warn('Person asset unavailable:',name,error);return null;}
-  }));
+  const peopleFiles=['random_1','random_2','random_4'];
+  const [loaded,carAsset]=await Promise.all([
+    Promise.all(peopleFiles.map(async name=>{
+      try{return{name,...await load('assets/people/'+name+'.glb')};}
+      catch(error){console.warn('Person asset unavailable:',name,error);return null;}
+    })),
+    load('assets/vehicles/spectral_gt_rs.glb')
+  ]);
   REAL_ASSETS.people=loaded.filter(Boolean);
   if(REAL_ASSETS.people.length<3)throw new Error('At least three real rigged human GLB files are required.');
   REAL_ASSETS.templatesLoaded=REAL_ASSETS.people.length;
-  REAL_ASSETS.car=await load('assets/vehicles/spectral_gt_rs.glb');
+  REAL_ASSETS.car=carAsset;
   upgradeLiveHumans();
   for(const c of CARS)updateCarAssetLod(c,dist2(c.x,c.z,me.x,me.z));
   REAL_ASSETS.ready=true;REAL_ASSETS.loading=false;
