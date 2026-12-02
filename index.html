@@ -1,4 +1,52 @@
-<!doctype html><html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:dark}[hidden]{display:none!important}html,body{margin:0}</style><script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script><script>/* P2P xona va ovozli aloqa (PeerJS ustida). Serversiz: brauzerlar bir-biriga to'g'ridan-to'g'ri ulanadi. */
+<!doctype html><html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:dark}[hidden]{display:none!important}html,body{margin:0}
+/* Modal, shop and pause surfaces */
+.ov{
+  background:
+    radial-gradient(ellipse at 50% 32%,rgba(71,151,166,.12),transparent 48%),
+    rgba(2,6,12,.72);
+  backdrop-filter:blur(11px) saturate(135%);
+  -webkit-backdrop-filter:blur(11px) saturate(135%);
+}
+.card{
+  position:relative;overflow:hidden;
+  border:1px solid rgba(223,184,126,.3);border-radius:12px;
+  background:linear-gradient(145deg,rgba(17,31,46,.96),rgba(5,12,22,.96));
+  box-shadow:0 24px 80px rgba(0,0,0,.52),inset 0 1px rgba(255,255,255,.08),0 0 38px rgba(82,183,190,.08);
+  padding:clamp(18px,3vw,26px);
+}
+.card::before{
+  content:"";position:absolute;left:0;right:0;top:0;height:2px;
+  background:linear-gradient(90deg,transparent,#62ced0 25%,#f1c37e 72%,transparent);opacity:.82;
+}
+.card h2{color:#f3d39e;letter-spacing:.16em;text-shadow:0 0 18px rgba(233,185,112,.17)}
+.item{
+  border-radius:7px;border-color:rgba(154,198,207,.15);
+  background:linear-gradient(110deg,rgba(255,255,255,.07),rgba(255,255,255,.025));
+  transition:background .2s,border-color .2s,transform .2s;
+}
+.item:hover{
+  background:linear-gradient(110deg,rgba(82,188,194,.18),rgba(238,178,103,.08));
+  border-color:rgba(108,213,215,.5);transform:translateY(-1px);
+}
+.item b{color:#a7e7d2}
+.btn.alt{
+  border:1px solid rgba(177,211,216,.22);
+  background:linear-gradient(135deg,rgba(255,255,255,.12),rgba(255,255,255,.045));
+  box-shadow:inset 0 1px rgba(255,255,255,.07);
+}
+.btn.alt:hover{
+  border-color:rgba(102,215,217,.52);
+  background:linear-gradient(135deg,rgba(84,180,190,.2),rgba(255,255,255,.06));
+}
+#shopx,#pclose{min-height:46px}
+@media(max-height:760px) and (min-width:761px){
+  .panel{gap:10px;padding-top:18px;padding-bottom:18px}
+  .logo{font-size:58px}
+  .opt{padding:5px 8px}
+  .keys>div{padding:3px 6px}
+}
+@media(max-width:760px){.card{border-radius:10px}.ov{padding:12px}}
+</style><script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script><script>/* P2P xona va ovozli aloqa (PeerJS ustida). Serversiz: brauzerlar bir-biriga to'g'ridan-to'g'ri ulanadi. */
 (function(){
 'use strict';
 function makeRoom(PeerCtor,roomName){
@@ -264,6 +312,249 @@ button{cursor:pointer}
 }
 @media (pointer:coarse){ #mmw,#mm{width:104px;height:104px;} #mmw{bottom:176px} #bars{left:var(--gl);bottom:150px;width:104px;flex-direction:row;gap:4px}#bars .bar{flex:1} #carp{bottom:240px} #weap{bottom:240px} #prompt{bottom:200px} }
 @media (prefers-reduced-motion:reduce){ #big,#dmg,#fade{transition:none} }
+
+/* ================= PREMIUM VISUAL UPGRADE ================= */
+#menu{
+  isolation:isolate;
+  background:#060b14;
+  scrollbar-width:thin;
+  scrollbar-color:rgba(231,180,105,.45) rgba(255,255,255,.04);
+}
+#menu::before{
+  content:"";
+  position:fixed;
+  inset:0;
+  z-index:0;
+  pointer-events:none;
+  background:
+    linear-gradient(90deg,rgba(3,7,14,.84) 0%,rgba(3,7,14,.45) 34%,rgba(3,7,14,.08) 70%,rgba(3,7,14,.2) 100%),
+    linear-gradient(0deg,rgba(4,7,13,.66),transparent 42%,rgba(4,7,13,.2)),
+    url("assets/qirol-shahar-menu.svg") center center / cover no-repeat;
+  transform:scale(1.015);
+  animation:cityReveal 1.25s cubic-bezier(.18,.72,.22,1) both;
+}
+#menu::after{
+  content:"";
+  position:fixed;
+  inset:0;
+  z-index:0;
+  pointer-events:none;
+  background:
+    radial-gradient(ellipse at 72% 38%,rgba(78,195,207,.12),transparent 34%),
+    radial-gradient(ellipse at 83% 78%,rgba(241,166,83,.12),transparent 28%),
+    linear-gradient(110deg,transparent 55%,rgba(255,255,255,.035) 66%,transparent 72%);
+  mix-blend-mode:screen;
+}
+.panel{
+  position:relative;
+  z-index:1;
+  width:min(510px,100%);
+  min-height:100%;
+  padding:clamp(24px,4vh,42px) 26px 30px var(--gl);
+  gap:15px;
+  background:linear-gradient(90deg,rgba(5,9,17,.96),rgba(5,10,19,.91) 76%,rgba(5,10,19,.78));
+  border-right:1px solid rgba(233,186,112,.22);
+  box-shadow:22px 0 70px rgba(0,0,0,.32),inset -1px 0 rgba(255,255,255,.05);
+  backdrop-filter:blur(18px) saturate(125%);
+  -webkit-backdrop-filter:blur(18px) saturate(125%);
+  animation:panelRise .8s cubic-bezier(.2,.7,.2,1) both;
+}
+.panel::before{
+  content:"";
+  position:absolute;
+  top:0;bottom:0;right:-1px;width:2px;
+  background:linear-gradient(180deg,transparent,rgba(86,220,222,.7) 24%,rgba(241,183,105,.75) 72%,transparent);
+  opacity:.7;
+  pointer-events:none;
+}
+.brand-kicker{
+  display:flex;
+  align-items:center;
+  gap:9px;
+  color:#88cbd1;
+  font:700 10px/1 var(--font-b);
+  letter-spacing:.28em;
+  text-transform:uppercase;
+  margin:0 0 -7px 3px;
+}
+.brand-kicker i{font-style:normal;color:rgba(255,255,255,.35)}
+.brand-dot{
+  width:7px;height:7px;border-radius:50%;
+  background:#7df1d2;
+  box-shadow:0 0 12px rgba(125,241,210,.9);
+  animation:dotPulse 2.4s ease-in-out infinite;
+}
+.logo{
+  font-size:clamp(56px,8.8vw,82px);
+  line-height:.84;
+  letter-spacing:.015em;
+  margin:5px 0 2px;
+  text-shadow:0 7px 35px rgba(0,0,0,.72),0 0 22px rgba(62,171,185,.16);
+  animation:logoIn .9s .12s both;
+}
+.logo span{
+  background:linear-gradient(100deg,#fff0c5 0%,#f3bd71 32%,#66d9dc 72%,#eab36d 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 0 18px rgba(80,201,207,.2));
+}
+.tag{
+  color:#c3cbd2;
+  font-size:11px;
+  letter-spacing:.34em;
+  margin:1px 0 2px 4px;
+}
+.menu-badges{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 5px}
+.menu-badges span{
+  padding:6px 9px;
+  border:1px solid rgba(143,201,211,.22);
+  border-radius:4px;
+  color:#c2dce0;
+  background:linear-gradient(135deg,rgba(71,130,145,.16),rgba(255,255,255,.035));
+  font:700 9px/1 var(--font-b);
+  letter-spacing:.13em;
+  box-shadow:inset 0 1px rgba(255,255,255,.06);
+}
+.sec{
+  color:#e9bb76;
+  font-size:11px;
+  letter-spacing:.25em;
+  text-shadow:0 0 16px rgba(235,177,104,.18);
+}
+#nick,#roomcode{
+  border:1px solid rgba(147,193,204,.28);
+  border-radius:7px;
+  background:linear-gradient(135deg,rgba(19,35,50,.9),rgba(8,17,29,.88));
+  box-shadow:inset 0 1px rgba(255,255,255,.045),0 8px 24px rgba(0,0,0,.16);
+  transition:border-color .2s,box-shadow .2s,background .2s;
+}
+#nick:focus,#roomcode:focus{
+  outline:none;
+  border-color:rgba(96,218,220,.8);
+  box-shadow:0 0 0 3px rgba(78,195,207,.13),0 0 22px rgba(78,195,207,.1);
+  background:rgba(13,31,43,.98);
+}
+#netst,#vst{
+  border-left:2px solid rgba(94,210,209,.55);
+  padding:3px 0 3px 10px;
+}
+#go{
+  position:relative;
+  overflow:hidden;
+  border-radius:7px;
+  min-height:56px;
+  margin:4px 0 7px;
+  color:#17130d;
+  background:linear-gradient(105deg,#f5d49a 0%,#e8a95d 34%,#75d2d2 100%);
+  box-shadow:0 9px 28px rgba(216,153,83,.22),inset 0 1px rgba(255,255,255,.56);
+  text-shadow:0 1px rgba(255,255,255,.18);
+  transition:transform .2s,filter .2s,box-shadow .2s;
+}
+#go::before{
+  content:"";
+  position:absolute;top:-80%;left:-35%;height:260%;width:25%;
+  transform:rotate(24deg);
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.52),transparent);
+  animation:buttonShine 4.8s 1.4s ease-in-out infinite;
+}
+#go:hover{
+  transform:translateY(-2px);
+  filter:brightness(1.08);
+  box-shadow:0 13px 34px rgba(216,153,83,.3),0 0 26px rgba(92,203,208,.15);
+}
+#go:active{transform:translateY(1px) scale(.995)}
+.opt{
+  padding:7px 9px;
+  border:1px solid rgba(255,255,255,.055);
+  border-radius:6px;
+  background:linear-gradient(90deg,rgba(255,255,255,.045),rgba(255,255,255,.012));
+}
+.opt>span{color:#d4dbe0;font-size:14px}
+.chip{
+  border-radius:5px;
+  border-color:rgba(255,255,255,.12);
+  background:rgba(255,255,255,.055);
+  transition:all .18s ease;
+}
+.chip:hover{border-color:rgba(108,212,214,.55);background:rgba(80,172,181,.14)}
+.chip.sel{
+  background:linear-gradient(135deg,#f0c37e,#d99650);
+  color:#15131a;border-color:#f5d39b;
+  box-shadow:0 3px 13px rgba(225,167,91,.17);
+}
+.keys{gap:5px 10px;margin-top:2px}
+.keys>div{
+  padding:5px 7px;
+  border-radius:4px;
+  background:rgba(255,255,255,.035);
+  border:1px solid rgba(255,255,255,.04);
+  color:#b7c0c8;
+  line-height:1.35;
+}
+.keys b{color:#f0d3a3}
+#hud{font-family:var(--font-b)}
+#topr,#obj,#weap,#carp,#voice{
+  border:1px solid rgba(195,220,225,.2);
+  background:linear-gradient(135deg,rgba(5,12,22,.76),rgba(11,20,30,.52));
+  backdrop-filter:blur(10px) saturate(130%);
+  -webkit-backdrop-filter:blur(10px) saturate(130%);
+  box-shadow:0 8px 28px rgba(0,0,0,.28),inset 0 1px rgba(255,255,255,.07);
+  border-radius:9px;
+}
+#topr{padding:10px 14px;min-width:142px}
+#money{color:#9debd1;text-shadow:0 0 18px rgba(104,238,198,.38)}
+#obj{padding:9px 13px;border-left:2px solid #eab46f}
+#obj small{color:#eac084}
+#mm{
+  border:2px solid #e9bd7b;
+  box-shadow:0 0 0 2px rgba(0,0,0,.65),0 0 22px rgba(226,174,102,.24),0 8px 28px rgba(0,0,0,.62);
+}
+#bars{filter:drop-shadow(0 3px 7px rgba(0,0,0,.45))}
+#feed div,#chatlog div{
+  border-radius:0 5px 5px 0;
+  background:rgba(5,12,22,.72);
+  backdrop-filter:blur(7px);
+  border-left-color:#e9bd7b;
+}
+#voice{padding:8px 14px}
+#weap,#carp{padding:9px 13px;min-width:110px}
+#prompt{
+  border-radius:7px;
+  border-color:rgba(234,190,125,.48);
+  background:linear-gradient(135deg,rgba(5,12,22,.86),rgba(13,24,34,.74));
+  box-shadow:0 8px 28px rgba(0,0,0,.32),0 0 22px rgba(220,171,105,.09);
+  backdrop-filter:blur(12px);
+}
+#prompt b{border-radius:3px;background:linear-gradient(135deg,#f6d69e,#e7a85d)}
+#cross{border-color:rgba(188,245,241,.9);box-shadow:0 0 13px rgba(99,220,215,.45)}
+#big{text-shadow:0 5px 40px rgba(0,0,0,.85),0 0 30px rgba(89,200,206,.25)}
+.btn{border-radius:6px;transition:filter .18s,transform .18s,box-shadow .18s}
+.btn:active{transform:translateY(1px)}
+@keyframes cityReveal{from{opacity:.2;transform:scale(1.06)}to{opacity:1;transform:scale(1.015)}}
+@keyframes panelRise{from{opacity:0;transform:translateX(-22px)}to{opacity:1;transform:translateX(0)}}
+@keyframes logoIn{from{opacity:0;transform:translateY(12px);filter:blur(5px)}to{opacity:1;transform:translateY(0);filter:blur(0)}}
+@keyframes dotPulse{0%,100%{opacity:.65;box-shadow:0 0 5px rgba(125,241,210,.5)}50%{opacity:1;box-shadow:0 0 15px rgba(125,241,210,1)}}
+@keyframes buttonShine{0%,65%,100%{left:-35%}78%{left:120%}}
+@media(max-width:760px){
+  #menu::before{
+    background-position:60% center;
+    background-image:linear-gradient(90deg,rgba(3,7,14,.88),rgba(3,7,14,.5)),linear-gradient(0deg,rgba(4,7,13,.72),transparent 55%),url("assets/qirol-shahar-menu.svg");
+  }
+  .panel{
+    width:min(100%,520px);
+    padding:22px 18px 28px var(--gl);
+    background:linear-gradient(90deg,rgba(5,9,17,.95),rgba(5,10,19,.84));
+  }
+  .logo{font-size:clamp(54px,15vw,72px)}
+  .menu-badges span{font-size:8px}
+  #topr{top:8px;right:8px;padding:7px 10px}
+  #obj{top:8px}
+}
+@media(prefers-reduced-motion:reduce){
+  #menu::before,.panel,.logo,#go::before,.brand-dot{animation:none!important}
+  #go,.chip,.btn{transition:none}
+}
+/* ================= END PREMIUM VISUAL UPGRADE ================= */
+
 </style>
 
 <div id="app">
@@ -308,8 +599,10 @@ button{cursor:pointer}
 
   <div id="menu">
     <div class="panel">
+      <div class="brand-kicker"><span class="brand-dot"></span> SAMARQAND DISTRICT <i>•</i> OPEN WORLD</div>
       <h1 class="logo">Qirol<br><span>Shahar</span></h1>
-      <div class="tag">Ochiq dunyo · 3D · onlayn</div>
+      <div class="tag">O‘Z QOIDANG. O‘Z SHAHARING.</div>
+      <div class="menu-badges"><span>3D OCHIQ DUNYO</span><span>ONLAYN O‘YIN</span><span>DAY / NIGHT</span></div>
       <div class="sec">LAQAB</div>
       <input id="nick" maxlength="14" placeholder="Laqabingiz" autocomplete="off">
       <div id="netst">Onlayn holat tekshirilmoqda...</div>
@@ -374,6 +667,7 @@ function save(){try{localStorage.setItem('qirolshahar',JSON.stringify({shadows:S
 const app=$('app'), glc=$('gl');
 const renderer=new THREE.WebGLRenderer({canvas:glc,antialias:true,powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
+renderer.outputEncoding=THREE.sRGBEncoding;
 renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.05;
 renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 const MAXANI=Math.min(8,renderer.capabilities.getMaxAnisotropy());
