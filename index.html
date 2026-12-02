@@ -1634,8 +1634,11 @@ function randHuman(){return buildHuman({skin:pick(SKINS),hair:pick(HAIRS),shirt:
 function animHuman(h,speed,dt,aim,pitch,dead,air){
   if(h&&h.real){
     let clip='Talk',repeat=true;
+    const activeEmote=h===me.hum&&me.emote&&S.t-me.emote.t0<=me.emote.dur&&speed<=1.6;
     if(dead){clip='Rifle death (fall forward)';repeat=false;}
-    else if(aim){
+    else if(activeEmote){
+      clip=({laugh:'Laugh',cheer:'Cheer',dance:'Dance (groove)',taunt:'Point',hello:'Wave',sad:'Cry'})[me.emote.n]||'Talk';
+    }else if(aim){
       const pistol=h.wi===1;
       clip=speed>4.7?(pistol?'Pistol run':'Rifle run'):(speed>.25?(pistol?'Pistol walk':'Rifle walk (aiming)'):(pistol?'Pistol aim':'Rifle aim idle'));
     }else if(speed>4.7)clip='Run';
