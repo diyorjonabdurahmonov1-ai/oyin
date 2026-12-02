@@ -1561,7 +1561,6 @@ function taperedBox(wb,wt,lb,lt,h,zs){
 const matCar=new THREE.MeshPhysicalMaterial({vertexColors:true,metalness:.72,roughness:.23,clearcoat:.92,clearcoatRoughness:.12});matCar._ei=1.2;ENVMATS.push(matCar);
 const matCarLights=new THREE.MeshBasicMaterial({vertexColors:true});
 const wheelGeos={};
-const wheelGeos={};
 function wheelGeo(r){
   const key=r.toFixed(2);if(wheelGeos[key])return wheelGeos[key];
   const mb=new MB();
