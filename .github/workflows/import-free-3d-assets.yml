@@ -1,0 +1,73 @@
+name: Import free real 3D assets
+
+on:
+  push:
+    branches: [free-real-3d-models]
+    paths:
+      - ".github/workflows/import-free-3d-assets.yml"
+      - "index.html"
+      - "tests/verify-real-assets.mjs"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: free-real-3d-assets
+  cancel-in-progress: false
+
+jobs:
+  generate-and-import:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Check out game
+        uses: actions/checkout@v4
+        with:
+          ref: free-real-3d-models
+          fetch-depth: 0
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Cache CC0 MakeHuman source data
+        uses: actions/cache@v4
+        with:
+          path: .ara3d-cache
+          key: ara3d-makehuman-v0.22.0
+
+      - name: Generate three rigged realistic people
+        env:
+          ARA3D_CACHE: ${{ github.workspace }}/.ara3d-cache
+        run: |
+          mkdir -p assets/people
+          npx --yes ara3d@0.22.0 export \
+            --random 1-3 \
+            --formats glb \
+            --detail medium \
+            --animations locomotion,shooter,emotes \
+            --out assets/people
+
+      - name: Download the CC0 game-ready sports car
+        run: |
+          mkdir -p assets/vehicles
+          curl --fail --location --retry 4 --retry-delay 2 \
+            https://raw.githubusercontent.com/JaronKBragg7337/spectral-gt-rs/main/spectral_gt_rs_game_ready.glb \
+            --output assets/vehicles/spectral_gt_rs.glb
+
+      - name: Verify generated glTF assets and licenses
+        run: node tests/verify-real-assets.mjs
+
+      - name: Commit generated GLB files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/people assets/vehicles
+          if git diff --cached --quiet; then
+            echo "No generated asset changes."
+          else
+            git commit -m "Add free rigged realistic people and CC0 sports car"
+            git push origin free-real-3d-models
+          fi
