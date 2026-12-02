@@ -327,9 +327,10 @@ button{cursor:pointer}
   z-index:0;
   pointer-events:none;
   background:
-    linear-gradient(90deg,rgba(3,7,14,.84) 0%,rgba(3,7,14,.45) 34%,rgba(3,7,14,.08) 70%,rgba(3,7,14,.2) 100%),
-    linear-gradient(0deg,rgba(4,7,13,.66),transparent 42%,rgba(4,7,13,.2)),
-    url("assets/qirol-shahar-menu.svg") center center / cover no-repeat;
+    radial-gradient(ellipse at 76% 34%,rgba(82,194,207,.16),transparent 31%),
+    radial-gradient(ellipse at 84% 80%,rgba(225,166,99,.16),transparent 34%),
+    linear-gradient(90deg,rgba(3,7,14,.70) 0%,rgba(3,7,14,.26) 44%,rgba(3,7,14,.08) 76%,rgba(3,7,14,.18) 100%),
+    linear-gradient(0deg,rgba(4,7,13,.38),transparent 46%,rgba(4,7,13,.12));
   transform:scale(1.015);
   animation:cityReveal 1.25s cubic-bezier(.18,.72,.22,1) both;
 }
@@ -508,6 +509,17 @@ button{cursor:pointer}
   border:2px solid #e9bd7b;
   box-shadow:0 0 0 2px rgba(0,0,0,.65),0 0 22px rgba(226,174,102,.24),0 8px 28px rgba(0,0,0,.62);
 }
+#bars{
+  padding:8px 9px;
+  border:1px solid rgba(195,220,225,.18);
+  border-radius:9px;
+  background:linear-gradient(135deg,rgba(5,12,22,.76),rgba(11,20,30,.48));
+  box-shadow:0 8px 24px rgba(0,0,0,.25),inset 0 1px rgba(255,255,255,.06);
+  backdrop-filter:blur(9px) saturate(125%);
+  -webkit-backdrop-filter:blur(9px) saturate(125%);
+}
+#bars .bar{height:9px;border-radius:99px;background:rgba(0,0,0,.55)}
+#bars .bar i{border-radius:99px;box-shadow:0 0 8px rgba(255,255,255,.12);}
 #bars{filter:drop-shadow(0 3px 7px rgba(0,0,0,.45))}
 #feed div,#chatlog div{
   border-radius:0 5px 5px 0;
@@ -537,12 +549,17 @@ button{cursor:pointer}
 @media(max-width:760px){
   #menu::before{
     background-position:60% center;
-    background-image:linear-gradient(90deg,rgba(3,7,14,.88),rgba(3,7,14,.5)),linear-gradient(0deg,rgba(4,7,13,.72),transparent 55%),url("assets/qirol-shahar-menu.svg");
+    background:
+      radial-gradient(ellipse at 75% 24%,rgba(82,194,207,.12),transparent 35%),
+      linear-gradient(90deg,rgba(3,7,14,.84),rgba(3,7,14,.42) 72%,rgba(3,7,14,.3)),
+      linear-gradient(0deg,rgba(4,7,13,.62),transparent 55%);
   }
   .panel{
     width:min(100%,520px);
     padding:22px 18px 28px var(--gl);
-    background:linear-gradient(90deg,rgba(5,9,17,.95),rgba(5,10,19,.84));
+    background:linear-gradient(90deg,rgba(5,9,17,.86),rgba(5,10,19,.73));
+    backdrop-filter:blur(14px) saturate(122%);
+    -webkit-backdrop-filter:blur(14px) saturate(122%);
   }
   .logo{font-size:clamp(54px,15vw,72px)}
   .menu-badges span{font-size:8px}
@@ -837,7 +854,7 @@ function updateSky(){
   hemi.groundColor.setRGB(lerp(.05,.28,day),lerp(.05,.24,day),lerp(.07,.2,day));
   const ei=.15+.85*day; ENVMATS.forEach(m=>m.envMapIntensity=m._ei*ei);
   const wi=NIGHT.inside?0:clamp((1-day)*1.5,0,1.2); WIN_MATS.forEach(m=>m.emissiveIntensity=wi);
-  renderer.toneMappingExposure=lerp(1.22,1.04,day);
+  renderer.toneMappingExposure=lerp(1.10,1.00,day);
 }
 /* env map for reflections */
 (function(){
@@ -1030,7 +1047,7 @@ function rayCols(ox,oy,oz,dx,dy,dz,maxT){
 
 /* ====================== WORLD: MATERIALS ====================== */
 const world=new THREE.Group();scene.add(world);
-const matRoad=stdMat({map:roadTex(true),color:0x77838e,roughness:.48,metalness:.08},.28),matInter=stdMat({map:roadTex(false),color:0x77838e,roughness:.5,metalness:.06},.22);
+const matRoad=stdMat({map:roadTex(true),color:0x77838e,roughness:.86,metalness:.015},.28),matInter=stdMat({map:roadTex(false),color:0x77838e,roughness:.88,metalness:.01},.22);
 const matSW=stdMat({map:sidewalkTex(),roughness:.95},.15);
 const matGrass=stdMat({map:grassTex(),roughness:1},.05);
 const matGround=stdMat({map:groundTex(),roughness:1},.05);
@@ -1151,9 +1168,36 @@ function rampH(x,z){
     }
   }
   /* ================= CINEMATIC CITY LANDMARKS ================= */
+  const limestoneTexture=(()=>{
+    const c=cv(512,512),g=c.getContext('2d');
+    g.fillStyle='#cfc5b5';g.fillRect(0,0,512,512);
+    noiseFill(g,512,512,18000,0,18,2);
+    g.strokeStyle='rgba(73,67,57,.075)';g.lineWidth=1;
+    for(let y=0;y<=512;y+=64){g.beginPath();g.moveTo(0,y+.5);g.lineTo(512,y+.5);g.stroke();}
+    for(let x=0;x<=512;x+=96){g.beginPath();g.moveTo(x+.5,0);g.lineTo(x+.5,512);g.stroke();}
+    const t=mkTex(c);t.encoding=THREE.sRGBEncoding;return t;
+  })();
+  const mosaicTexture=(()=>{
+    const c=cv(768,192),g=c.getContext('2d');
+    g.fillStyle='#07566b';g.fillRect(0,0,c.width,c.height);
+    const star=(cx,cy,outer,inner)=>{
+      g.beginPath();
+      for(let k=0;k<16;k++){const a=-Math.PI/2+k*Math.PI/8,r=k%2===0?outer:inner,x=cx+Math.cos(a)*r,y=cy+Math.sin(a)*r;k?g.lineTo(x,y):g.moveTo(x,y);}
+      g.closePath();
+    };
+    for(let y=0,row=0;y<192;y+=96,row++)for(let x=0,col=0;x<768;x+=96,col++){
+      g.fillStyle=(row+col)%2?'#0a6679':'#064b63';g.fillRect(x+3,y+3,90,90);
+      g.strokeStyle='rgba(242,199,129,.45)';g.lineWidth=2;g.strokeRect(x+5,y+5,86,86);
+      star(x+48,y+48,34,19);g.fillStyle=(row+col)%2?'#1696a0':'#0c7488';g.fill();g.strokeStyle='#e8bd79';g.lineWidth=2;g.stroke();
+      star(x+48,y+48,16,9);g.fillStyle='#f0cf91';g.fill();
+      g.beginPath();g.arc(x+48,y+48,40,0,Math.PI*2);g.strokeStyle='rgba(110,222,218,.62)';g.lineWidth=1.5;g.stroke();
+    }
+    const t=mkTex(c);t.encoding=THREE.sRGBEncoding;return t;
+  })();
+  const mosaicMaterial=new THREE.MeshStandardMaterial({map:mosaicTexture,roughness:.62,metalness:.16});
   const landmarkMats={
-    stone:new THREE.MeshStandardMaterial({color:0xd8c9ae,roughness:.78}),
-    lightStone:new THREE.MeshStandardMaterial({color:0xf0dfbd,roughness:.66}),
+    stone:new THREE.MeshStandardMaterial({color:0xd9cbb7,map:limestoneTexture,roughness:.9}),
+    lightStone:new THREE.MeshStandardMaterial({color:0xe8dbc5,map:limestoneTexture,roughness:.86}),
     darkStone:new THREE.MeshStandardMaterial({color:0x243441,roughness:.5,metalness:.2}),
     gold:new THREE.MeshStandardMaterial({color:0xd9a451,roughness:.34,metalness:.62,emissive:0x4e2a09,emissiveIntensity:.16}),
     turquoise:new THREE.MeshStandardMaterial({color:0x087c91,roughness:.22,metalness:.52,emissive:0x003c48,emissiveIntensity:.28}),
@@ -1192,6 +1236,16 @@ function rampH(x,z){
   landmarkCylinder(mosque,.45,.85,2.1,0,34.2,0,landmarkMats.gold,16);
   const domeFinial=new THREE.Mesh(new THREE.ConeGeometry(.7,2.8,12),landmarkMats.gold);
   domeFinial.position.set(0,36.6,0);mosque.add(domeFinial);
+  // Blue-and-gold ceramic frieze inspired by Samarkand's glazed tilework.
+  // The ornament is attached to the playable 3D landmark, not a flat backdrop.
+  const mosaicBand=new THREE.Mesh(new THREE.PlaneGeometry(44,1.72),mosaicMaterial);
+  mosaicBand.position.set(0,14.28,-19.43);mosaicBand.receiveShadow=true;mosque.add(mosaicBand);
+  landmarkBox(mosque,44,.16,.34,0,13.34,-19.45,landmarkMats.gold);
+  landmarkBox(mosque,44,.16,.34,0,15.22,-19.45,landmarkMats.gold);
+  for(let ix=-2;ix<=2;ix++){
+    const medallion=new THREE.Mesh(new THREE.OctahedronGeometry(.48,0),landmarkMats.gold);
+    medallion.scale.set(1,.72,.32);medallion.position.set(ix*8.1,12.88,-19.48);mosque.add(medallion);
+  }
   // Smaller side domes make the mosque silhouette read from the road.
   for(const sx of [-15,15]){
     landmarkCylinder(mosque,4.7,4.7,1.5,sx,18.3,5,landmarkMats.turquoise,24);
@@ -1235,7 +1289,7 @@ function rampH(x,z){
   // Warm facade lighting and turquoise plaza wash.
   const mosqueWarm=new THREE.PointLight(0xffc77f,2.2,78,2);mosqueWarm.position.set(0,10,-23);mosque.add(mosqueWarm);
   const mosqueCyan=new THREE.PointLight(0x2ad5e5,1.5,64,2);mosqueCyan.position.set(0,27,0);mosque.add(mosqueCyan);
-  window.__worldLook=window.__worldLook||{};window.__worldLook.mosque=mosque;
+  window.__worldLook=window.__worldLook||{};window.__worldLook.mosque=mosque;window.__worldLook.mosaicBand=mosaicBand;
 
   // A separate futuristic observation spire on the opposite civic plaza.
   const towerCenter={x:gl(5)+RH+36,z:gl(2)+RH+36};
@@ -2719,7 +2773,10 @@ function playerDriveInput(){const I=inputs();ctlInp.steer=I.steer;ctlInp.thr=I.t
 function updCamera(dt){
   const c=me.car;
   if(S.state==='menu'){
-    const a=S.t*.08+.8,r=9,cx=gl(4),cz=gl(4);camera.position.set(cx+Math.cos(a)*r,5.2,cz+Math.sin(a)*r);camera.lookAt(me.x,me.y+1.5,me.z);camera.fov=damp(camera.fov,52,5,dt);camera.updateProjectionMatrix();
+    // Slow cinematic orbit over the real 3D Samarqand district.
+    const cx=gl(2)+RH+36,cz=gl(5)+RH+36,a=S.t*.025-.72,r=122;
+    camera.position.set(cx+Math.cos(a)*r,35+Math.sin(S.t*.08)*1.4,cz+Math.sin(a)*r);
+    camera.lookAt(cx,13,cz);camera.fov=damp(camera.fov,48,4,dt);camera.updateProjectionMatrix();
     camPos.copy(camera.position);return;
   }
   let fov=62;
