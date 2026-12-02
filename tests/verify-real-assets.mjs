@@ -42,7 +42,7 @@ console.log('VEHICLE OK:', Math.round(vehicleInfo.size / 1024 / 1024 * 10) / 10 
   vehicleJson.meshes.length + ' meshes,', vehicleJson.materials.length + ' materials,', wheelNames.length + ' wheel components');
 
 const credits = await readFile('assets/ASSET-CREDITS.md', 'utf8');
-for (const required of ['Ara 3D Gen', 'CC0', 'Spectral GT RS', 'MIT']) {
+for (const required of ['Ara 3D Gen', 'CC0', 'Spectral GT RS', 'MIT', 'mocap.cs.cmu.edu', 'NSF EIA-0196217']) {
   if (!credits.includes(required)) throw new Error('Asset credits are missing: ' + required);
 }
 console.log('PASS: real downloadable GLB assets and credits verified.');
