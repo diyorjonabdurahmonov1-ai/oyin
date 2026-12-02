@@ -1,0 +1,35 @@
+name: Qirol Shahar visual smoke test
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, visual-upgrade-qirol-shahar]
+  workflow_dispatch:
+
+jobs:
+  browser-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Check out game
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Playwright
+        run: |
+          npm install --no-save playwright@1.53.0
+          npx playwright install --with-deps chromium
+      - name: Start local game server
+        run: |
+          python3 -m http.server 4173 >/tmp/qirol-shahar-http.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl --fail http://127.0.0.1:4173/ >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/qirol-shahar-http.log
+          exit 1
+      - name: Load and play smoke test
+        run: node tests/visual-smoke.mjs
