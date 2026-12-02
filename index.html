@@ -1376,14 +1376,14 @@ const HUMAN_HAIR_MAT=new THREE.MeshStandardMaterial({vertexColors:true,roughness
 const HUMAN_DETAIL_MAT=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.48});
 const HUMAN_SHOE_MAT=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.72});
 const HUMAN_SPHERE=new THREE.SphereGeometry(1,18,14);
-const HUMAN_CYL=new THREE.CylinderGeometry(1,1,1,14,1);
-const HUMAN_SMALL_CYL=new THREE.CylinderGeometry(1,1,1,10,1);
+const HUMAN_CYL_CACHE=new Map();
 function humanRGB(hex){const c=new THREE.Color(hex);return[c.r,c.g,c.b];}
 function humanAddEllipsoid(mb,x,y,z,sx,sy,sz,color){mb.addGeo(HUMAN_SPHERE,x,y,z,0,sx,sy,sz,humanRGB(color));}
 function humanAddCylinder(mb,x,y,z,top,bottom,height,color,segments){
-  const geo=segments===10?HUMAN_SMALL_CYL:HUMAN_CYL;
-  // The source cylinder has unit height; scale it to the requested anatomical segment.
-  mb.addGeo(geo,x,y,z,0,top,bottom,height,humanRGB(color));
+  const key=[top,bottom,height,segments||14].join(':');
+  let geo=HUMAN_CYL_CACHE.get(key);
+  if(!geo){geo=new THREE.CylinderGeometry(top,bottom,height,segments||14,1);HUMAN_CYL_CACHE.set(key,geo);}
+  mb.addGeo(geo,x,y,z,0,1,1,1,humanRGB(color));
 }
 function humanMesh(mb,material,parent){
   const mesh=mb.mesh(material,true,true);
@@ -1601,6 +1601,7 @@ const matBeam=new THREE.MeshBasicMaterial({map:GLOW,color:0xfff0d0,transparent:t
 const CAR_DETAIL_MAT=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.42,metalness:.48});
 const CAR_GLASS_MAT=new THREE.MeshPhysicalMaterial({vertexColors:true,color:0xffffff,roughness:.12,metalness:.18,clearcoat:1,clearcoatRoughness:.08,transparent:true,opacity:.9,side:THREE.DoubleSide,depthWrite:false});
 const CAR_INTERIOR_MAT=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.84,metalness:.08});
+const CAR_ARCH_MAT=new THREE.MeshStandardMaterial({color:0x18212a,roughness:.5,metalness:.35});
 function carRGB(hex){const c=new THREE.Color(hex);return[c.r,c.g,c.b];}
 function buildCar(style,color,opts){
   opts=opts||{};const T=CST[style];const g=new THREE.Group();
@@ -1693,7 +1694,7 @@ function buildCar(style,color,opts){
     st.position.set(sx*(half-.1),T.wr,sz);
     const m=new THREE.Mesh(wg,matCar);m.castShadow=false;m.receiveShadow=true;sp.add(m);st.add(sp);g.add(st);wheels.push({steer:st,spin:sp});
     // Raised wheel-arch trim follows each tyre and stays attached to the moving vehicle.
-    const arch=new THREE.Mesh(new THREE.TorusGeometry(T.wr*.99,.035,7,28,Math.PI),CAR_DETAIL_MAT);
+    const arch=new THREE.Mesh(new THREE.TorusGeometry(T.wr*.99,.035,7,28,Math.PI),CAR_ARCH_MAT);
     arch.rotation.y=Math.PI/2;arch.position.set(sx*(half-.1),T.wr,sz);g.add(arch);
   }
   const beam=new THREE.Mesh(beamGeo,matBeam);beam.visible=false;g.add(beam);
