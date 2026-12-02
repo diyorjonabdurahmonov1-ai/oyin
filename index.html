@@ -3296,7 +3296,34 @@ CARS.push(heroCar);
 updateObj();updateSky();updateNightProps();updateCarMats();
 camera.position.set(me.x+30,me.y+12,me.z);
 initNet();initVoice();
-window.__game={playEmote,COINS,RAMPS,rampH,stepCar:null,VOX,gRecs,openPaint,AU,dotMesh,COL,rayWall,selectWeapon,doTag,gcount:()=>gN,S,me,CARS,PEDS,SPECIALS,K,ptr,startRace:null,enterShop,leaveShop,enterCar,exitCar,crime,hurtMe,act,REMOTE,syncPeers,rayWorld,spawnCopsAt,NIGHT,openShop,startRob,fireWeapon,cam,OBJS};
+async function loadFreeRealAssets(){
+  if(REAL_ASSETS.loading||REAL_ASSETS.ready)return REAL_ASSETS;
+  REAL_ASSETS.loading=true;window.__realAssetsReady=false;
+  if(!THREE.GLTFLoader||!THREE.SkeletonUtils||!THREE.SkeletonUtils.clone)throw new Error('GLTFLoader or SkeletonUtils failed to load.');
+  const loader=new THREE.GLTFLoader();
+  const load=url=>new Promise((resolve,reject)=>loader.load(url,gltf=>resolve(gltf),undefined,reject));
+  const peopleFiles=['random_1','random_2','random_4','random_5','random_6','random_7','random_8'];
+  const loaded=await Promise.all(peopleFiles.map(async name=>{
+    try{return{name,...await load('assets/people/'+name+'.glb')};}
+    catch(error){console.warn('Person asset unavailable:',name,error);return null;}
+  }));
+  REAL_ASSETS.people=loaded.filter(Boolean);
+  if(REAL_ASSETS.people.length<3)throw new Error('At least three real rigged human GLB files are required.');
+  REAL_ASSETS.templatesLoaded=REAL_ASSETS.people.length;
+  REAL_ASSETS.car=await load('assets/vehicles/spectral_gt_rs.glb');
+  upgradeLiveHumans();
+  for(const c of CARS)updateCarAssetLod(c,dist2(c.x,c.z,me.x,me.z));
+  REAL_ASSETS.ready=true;REAL_ASSETS.loading=false;
+  window.__realAssetsReady=true;
+  window.__realAssetStats={people:REAL_ASSETS.people.length,car:true,loadedAt:Date.now()};
+  return REAL_ASSETS;
+}
+
+window.__game={realAssets:REAL_ASSETS,playEmote,COINS,RAMPS,rampH,stepCar:null,VOX,gRecs,openPaint,AU,dotMesh,COL,rayWall,selectWeapon,doTag,gcount:()=>gN,S,me,CARS,PEDS,SPECIALS,K,ptr,startRace:null,enterShop,leaveShop,enterCar,exitCar,crime,hurtMe,act,REMOTE,syncPeers,rayWorld,spawnCopsAt,NIGHT,openShop,startRob,fireWeapon,cam,OBJS};
+window.__realAssetsPromise=loadFreeRealAssets().catch(error=>{
+  REAL_ASSETS.error=String(error&&error.message||error);REAL_ASSETS.loading=false;
+  window.__realAssetError=REAL_ASSETS.error;console.error('Free GLB asset load failed:',error);
+});
 requestAnimationFrame(frame);
 })();
 </script>
