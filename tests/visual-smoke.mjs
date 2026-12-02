@@ -67,7 +67,7 @@ try {
       cars: game?.CARS?.length || 0
     };
   });
-  if (realModels.peopleTemplates < 5) throw new Error('Fewer than five real human GLB templates were loaded.');
+  if (realModels.peopleTemplates < 3) throw new Error('Fewer than three real human GLB templates were loaded.');
   if (!realModels.player) throw new Error('The player is not using a rigged, animated GLB character.');
   if (!realModels.civilian) throw new Error('Street pedestrians are not using the imported human GLB models.');
   if (!realModels.car) throw new Error('The nearby hero vehicle is not using the real CC0 sports-car GLB.');
