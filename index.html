@@ -1797,6 +1797,79 @@ function buildCar(style,color,opts){
   const beam=new THREE.Mesh(beamGeo,matBeam);beam.visible=false;g.add(beam);
   return{group:g,body,wheels,tailMat,bar,T,style,beam,paint:color,realism:{glazing:true,interior:true,ledLights:true,alloyWheels:true,detailMesh:detail,meshGroups:6}};
 }
+function buildRealCarModel(style,color){
+  if(!REAL_ASSETS.car)return null;
+  const T=CST[style]||CST.sport;
+  const model=REAL_ASSETS.car.scene.clone(true);
+  model.rotation.y=-Math.PI/2;
+  model.updateMatrixWorld(true);
+  const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3());
+  const scale=Math.min(T.W/Math.max(size.x,.1),T.L/Math.max(size.z,.1));
+  model.scale.setScalar(scale);model.position.y=-bounds.min.y*scale;
+  model.updateMatrixWorld(true);
+  // Preserve the source PBR material properties while changing only the exterior paint tint.
+  const materialCopies=new Map(),wanted=new THREE.Color(color||0x172b49);
+  model.traverse(node=>{
+    if(!node.isMesh)return;
+    node.castShadow=true;node.receiveShadow=true;
+    const tint=material=>{
+      if(!material)return material;
+      if(material.name&&material.name.indexOf('Spectral Blue')>=0){
+        if(!materialCopies.has(material.uuid)){const copy=material.clone();copy.color.copy(wanted);materialCopies.set(material.uuid,copy);}
+        return materialCopies.get(material.uuid);
+      }
+      return material;
+    };
+    node.material=Array.isArray(node.material)?node.material.map(tint):tint(node.material);
+  });
+  const wheels=[];
+  model.updateMatrixWorld(true);
+  for(const corner of ['Front_Left','Front_Right','Rear_Left','Rear_Right']){
+    const parts=[];
+    model.traverse(node=>{
+      if(node.name&&node.name.startsWith(corner+'_')&&/(Tire$|Tire_Block_|Brake_Disc$|Spoke_|Hub$|Hub_Cap$)/.test(node.name))parts.push(node);
+    });
+    const tire=parts.find(node=>node.name===corner+'_Tire');
+    if(!tire)continue;
+    const center=tire.getWorldPosition(new THREE.Vector3());
+    const localCenter=model.worldToLocal(center.clone());
+    const steer=new THREE.Group();steer.position.copy(localCenter);model.add(steer);
+    const spin=new THREE.Group();steer.add(spin);
+    // Re-parent the tyre, tread, brake disc, spokes and hub onto a common wheel pivot.
+    for(const part of parts)spin.attach(part);
+    wheels.push({steer,spin});
+  }
+  const group=new THREE.Group();group.add(model);
+  const beam=new THREE.Group();
+  for(const sx of [-.62,.62]){
+    const light=new THREE.SpotLight(0xdceeff,0,62,Math.PI/8,.55,1.4);
+    light.position.set(sx,.82,2.0);
+    const target=new THREE.Object3D();target.position.set(sx*.55,.28,28);
+    beam.add(light,target);light.target=target;
+  }
+  group.add(beam);beam.visible=false;
+  let bar=null;
+  if(style==='police'){
+    const redMat=new THREE.MeshBasicMaterial({color:0xff2020}),blueMat=new THREE.MeshBasicMaterial({color:0x2060ff});
+    const red=new THREE.Mesh(new THREE.BoxGeometry(.27,.11,.17),redMat),blue=new THREE.Mesh(new THREE.BoxGeometry(.27,.11,.17),blueMat);
+    red.position.set(-.28,1.68,0);blue.position.set(.28,1.68,0);group.add(red,blue);bar={r:red,b:blue};
+  }
+  const mixer=REAL_ASSETS.car.animations?.length?new THREE.AnimationMixer(model):null;
+  return{group,body:model,wheels,tailMat:null,bar,T,style,beam,paint:color,real:true,mixer,clips:REAL_ASSETS.car.animations||[]};
+}
+function updateCarAssetLod(c,d2){
+  if(!REAL_ASSETS.car||!c||c.dead)return;
+  const wantReal=c.driver==='player'||d2<82*82;
+  if(wantReal&&!c.m.real){
+    if(!c._realM)c._realM=buildRealCarModel(c.style,c.color);
+    if(!c._realM)return;
+    c._fallbackM=c.m;scene.remove(c._fallbackM.group);c.m=c._realM;scene.add(c.m.group);
+    c.m.group.position.set(c.x,c.y,c.z);c.m.group.rotation.y=c.h;
+  }else if(!wantReal&&c.m.real&&c._fallbackM){
+    scene.remove(c.m.group);c.m=c._fallbackM;scene.add(c.m.group);
+    c.m.group.position.set(c.x,c.y,c.z);c.m.group.rotation.y=c.h;
+  }
+}
 function updateCarMats(){
   const n=NIGHT.v;matCarLights.color.setScalar(.5+n*1.1);matBeam.opacity=clamp(n*1.4,0,.5);
 }
@@ -1850,7 +1923,7 @@ const AU={ctx:null,on:false,station:0,
       const eg=ctx.createGain();eg.gain.value=0;const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=800;
       const sh=ctx.createWaveShaper();const cr=new Float32Array(256);for(let i=0;i<256;i++){const x=i/128-1;cr[i]=Math.tanh(x*2.5);}sh.curve=cr;
       this.o1=ctx.createOscillator();this.o1.type='sawtooth';this.o2=ctx.createOscillator();this.o2.type='square';
-      const g1=ctx.createGain(),g2=ctx.createGain();g1.gain.value=.5;g2.gain.value=.2;this.o1.connect(g1);this.o2.connect(g2);g1.connect(sh);g2.connect(sh);sh.connect(lp);lp.connect(eg);eg.connect(this.master);
+      const g1=ctx.createGain(),g2=ctx.createGain();g1.gain.value=.32;g2.gain.value=.08;this.o1.connect(g1);this.o2.connect(g2);g1.connect(sh);g2.connect(sh);sh.connect(lp);lp.connect(eg);eg.connect(this.master);
       this.o1.start();this.o2.start();this.eg=eg;this.lp=lp;
       const mk=(type,f,q)=>{const s=ctx.createBufferSource();s.buffer=nb;s.loop=true;const fl=ctx.createBiquadFilter();fl.type=type;fl.frequency.value=f;fl.Q.value=q||1;const g=ctx.createGain();g.gain.value=0;s.connect(fl);fl.connect(g);g.connect(this.master);s.start();return{g,fl};};
       this.skid=mk('bandpass',1500,3);this.amb=mk('lowpass',420,.4);this.rain=mk('highpass',2500,.5);
@@ -1887,12 +1960,12 @@ const AU={ctx:null,on:false,station:0,
   },
   update(dt,car,rpm,thr,slip,sirenGain,siren){
     if(!this.ctx||!this.o1)return;const t=this.ctx.currentTime;
-    if(car){const f=rpm/60*3;this.o1.frequency.setTargetAtTime(f,t,.04);this.o2.frequency.setTargetAtTime(f*.5,t,.04);this.lp.frequency.setTargetAtTime(400+rpm*.4+thr*600,t,.05);this.eg.gain.setTargetAtTime(.1+thr*.1,t,.06);}
+    if(car){const f=26+rpm/60*2.1;this.o1.frequency.setTargetAtTime(f,t,.07);this.o2.frequency.setTargetAtTime(f*.5,t,.07);this.lp.frequency.setTargetAtTime(260+rpm*.25+thr*380,t,.09);this.eg.gain.setTargetAtTime(.045+thr*.07,t,.1);}
     else this.eg.gain.setTargetAtTime(0,t,.1);
-    this.skid.g.gain.setTargetAtTime(clamp(slip,0,1)*.14,t,.05);
-    this.amb.g.gain.setTargetAtTime(NIGHT.inside?.0:.05,t,.5);
+    this.skid.g.gain.setTargetAtTime(clamp(slip,0,1)*.085,t,.09);
+    this.amb.g.gain.setTargetAtTime(NIGHT.inside?0:.014,t,.8);
     this.rain.g.gain.setTargetAtTime(S.rain&&!NIGHT.inside?.05:0,t,.4);
-    this.sg.gain.setTargetAtTime(sirenGain*.07,t,.1);this.so.frequency.setTargetAtTime(siren?(Math.floor(S.t*1.6)%2?960:720):720,t,.02);
+    this.sg.gain.setTargetAtTime(sirenGain*.045,t,.14);this.so.frequency.setTargetAtTime(siren?(Math.floor(S.t*1.6)%2?960:720):720,t,.02);
   },
   shot(k){if(!this.ctx||!S.sound)return;const c=this.ctx,t=c.currentTime;this.nhit(t,k===3?.22:.12,k===3?.9:.6,k===1?2600:1600,'lowpass');const o=c.createOscillator(),g=c.createGain();o.frequency.setValueAtTime(190,t);o.frequency.exponentialRampToValueAtTime(45,t+.09);g.gain.setValueAtTime(.5,t);g.gain.exponentialRampToValueAtTime(.001,t+.12);o.connect(g);g.connect(this.master);o.start(t);o.stop(t+.14);},
   boom(){if(!this.ctx)return;const c=this.ctx,t=c.currentTime;this.nhit(t,1.4,1,450,'lowpass');const o=c.createOscillator(),g=c.createGain();o.frequency.setValueAtTime(100,t);o.frequency.exponentialRampToValueAtTime(28,t+.7);g.gain.setValueAtTime(1,t);g.gain.exponentialRampToValueAtTime(.001,t+.9);o.connect(g);g.connect(this.master);o.start(t);o.stop(t+1);},
@@ -2003,7 +2076,7 @@ function updPed(p,dt,dpl){
 /* ====================== CARS ====================== */
 function makeCar(style,color,kind,opts){
   const m=buildCar(style,color,opts);const T=CST[style];
-  const c={m,style,T,kind:kind||'civ',x:0,z:0,y:0,h:0,vx:0,vz:0,steer:0,spin:0,hp:T.hp,driver:null,dead:false,burn:0,wreckT:0,brake:false,rad:T.W/2+.12,cir:[-(T.L/2-1),0,T.L/2-1],ai:null,stuck:0,smokeT:0,life:0,remote:false,taxi:!!(opts&&opts.taxi),sirenT:0,spd:0,fwd:0,hornT:0};
+  const c={m,style,T,color:color||0x78838b,kind:kind||'civ',x:0,z:0,y:0,h:0,vx:0,vz:0,steer:0,spin:0,hp:T.hp,driver:null,dead:false,burn:0,wreckT:0,brake:false,rad:T.W/2+.12,cir:[-(T.L/2-1),0,T.L/2-1],ai:null,stuck:0,smokeT:0,life:0,remote:false,taxi:!!(opts&&opts.taxi),sirenT:0,spd:0,fwd:0,hornT:0,_fallbackM:m,_realM:null};
   scene.add(m.group);return c;
 }
 function randCivCar(){
@@ -2118,7 +2191,7 @@ function explodeCar(c,byMe){
   if(wasPlayer){me.car=null;me.hum.g.visible=true;me.x=c.x+1.5;me.z=c.z;me.y=c.y;}
   c.driver=null;
   /* swap to a burnt wreck model */
-  const old=c.m.group;scene.remove(old);const w=buildCar(c.style,0x141414);w.beam.visible=false;scene.add(w.group);c.m=w;
+  const old=c.m.group;scene.remove(old);c._realM=null;c._fallbackM=null;const w=buildCar(c.style,0x141414);w.beam.visible=false;scene.add(w.group);c.m=w;
   w.group.position.set(c.x,c.y,c.z);w.group.rotation.y=c.h;
   if(byMe&&c.kind==='cop')crime(Math.max(2,me.wanted),'Politsiya mashinasini portlatdingiz');
   c.vx*=.2;c.vz*=.2;
@@ -2546,15 +2619,17 @@ function updCamera(dt){
 let trafficTarget=30;
 function carVisual(c,dt){
   const g=c.m.group;g.position.set(c.x,c.y,c.z);g.rotation.order='YXZ';g.rotation.y=c.h;g.rotation.x=-(c.pitch||0);
-  const sp=c.fwd*dt/c.T.wr;c.m.wheels.forEach((w,i)=>{w.spin.rotation.x+=sp;if(i<2)w.steer.rotation.y=-c.steer*.4;});
-  c.m.tailMat.color.setHex(c.brake?0xff3040:0x8a1018);
+  const sp=c.fwd*dt/c.T.wr;
+  c.m.wheels.forEach((w,i)=>{if(c.m.real)w.spin.rotation.z+=sp;else w.spin.rotation.x+=sp;if(i<2)w.steer.rotation.y=-c.steer*.4;});
+  if(c.m.tailMat)c.m.tailMat.color.setHex(c.brake?0xff3040:0x8a1018);
   if(c.m.bar){const on=c.siren&&!c.dead,ph=Math.floor(S.t*6)%2;c.m.bar.r.material.color.setHex(on&&ph?0xff2020:0x300808);c.m.bar.b.material.color.setHex(on&&!ph?0x2a6bff:0x081030);}
-  c.m.beam.visible=(c.driver!==null&&!c.dead)&&NIGHT.v>.2;
+  if(c.m.beam)c.m.beam.visible=(c.driver!==null&&!c.dead)&&NIGHT.v>.2;
+  if(c.m.mixer)c.m.mixer.update(dt);
 }
 const _inp={steer:0,thr:0,brk:0,hb:false};
 function updCars(dt){
   for(let i=CARS.length-1;i>=0;i--){
-    const c=CARS[i];const d2=dist2(c.x,c.z,me.x,me.z);const g=c.m.group;
+    const c=CARS[i];const d2=dist2(c.x,c.z,me.x,me.z);updateCarAssetLod(c,d2);const g=c.m.group;
     const chase=c.siren&&!c.dead;if(c.driver==='ai'&&d2>(chase?340:215)*(chase?340:215)&&!c.dead){scene.remove(g);CARS.splice(i,1);continue;}
     if(c.dead){c.wreckT+=dt;if(c.wreckT>45&&d2>40*40){scene.remove(g);CARS.splice(i,1);continue;}}
     const far=d2>170*170;if(far&&!chase){g.visible=false;continue;}g.visible=!far;
