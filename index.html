@@ -1,4 +1,52 @@
-<!doctype html><html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:dark}[hidden]{display:none!important}html,body{margin:0}</style><script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script><script>/* P2P xona va ovozli aloqa (PeerJS ustida). Serversiz: brauzerlar bir-biriga to'g'ridan-to'g'ri ulanadi. */
+<!doctype html><html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:dark}[hidden]{display:none!important}html,body{margin:0}
+/* Modal, shop and pause surfaces */
+.ov{
+  background:
+    radial-gradient(ellipse at 50% 32%,rgba(71,151,166,.12),transparent 48%),
+    rgba(2,6,12,.72);
+  backdrop-filter:blur(11px) saturate(135%);
+  -webkit-backdrop-filter:blur(11px) saturate(135%);
+}
+.card{
+  position:relative;overflow:hidden;
+  border:1px solid rgba(223,184,126,.3);border-radius:12px;
+  background:linear-gradient(145deg,rgba(17,31,46,.96),rgba(5,12,22,.96));
+  box-shadow:0 24px 80px rgba(0,0,0,.52),inset 0 1px rgba(255,255,255,.08),0 0 38px rgba(82,183,190,.08);
+  padding:clamp(18px,3vw,26px);
+}
+.card::before{
+  content:"";position:absolute;left:0;right:0;top:0;height:2px;
+  background:linear-gradient(90deg,transparent,#62ced0 25%,#f1c37e 72%,transparent);opacity:.82;
+}
+.card h2{color:#f3d39e;letter-spacing:.16em;text-shadow:0 0 18px rgba(233,185,112,.17)}
+.item{
+  border-radius:7px;border-color:rgba(154,198,207,.15);
+  background:linear-gradient(110deg,rgba(255,255,255,.07),rgba(255,255,255,.025));
+  transition:background .2s,border-color .2s,transform .2s;
+}
+.item:hover{
+  background:linear-gradient(110deg,rgba(82,188,194,.18),rgba(238,178,103,.08));
+  border-color:rgba(108,213,215,.5);transform:translateY(-1px);
+}
+.item b{color:#a7e7d2}
+.btn.alt{
+  border:1px solid rgba(177,211,216,.22);
+  background:linear-gradient(135deg,rgba(255,255,255,.12),rgba(255,255,255,.045));
+  box-shadow:inset 0 1px rgba(255,255,255,.07);
+}
+.btn.alt:hover{
+  border-color:rgba(102,215,217,.52);
+  background:linear-gradient(135deg,rgba(84,180,190,.2),rgba(255,255,255,.06));
+}
+#shopx,#pclose{min-height:46px}
+@media(max-height:760px) and (min-width:761px){
+  .panel{gap:10px;padding-top:18px;padding-bottom:18px}
+  .logo{font-size:58px}
+  .opt{padding:5px 8px}
+  .keys>div{padding:3px 6px}
+}
+@media(max-width:760px){.card{border-radius:10px}.ov{padding:12px}}
+</style><script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script><script>/* P2P xona va ovozli aloqa (PeerJS ustida). Serversiz: brauzerlar bir-biriga to'g'ridan-to'g'ri ulanadi. */
 (function(){
 'use strict';
 function makeRoom(PeerCtor,roomName){
@@ -619,6 +667,7 @@ function save(){try{localStorage.setItem('qirolshahar',JSON.stringify({shadows:S
 const app=$('app'), glc=$('gl');
 const renderer=new THREE.WebGLRenderer({canvas:glc,antialias:true,powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
+renderer.outputEncoding=THREE.sRGBEncoding;
 renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.05;
 renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 const MAXANI=Math.min(8,renderer.capabilities.getMaxAnisotropy());
