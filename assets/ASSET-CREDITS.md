@@ -21,6 +21,13 @@ Qirol Shahar uses the following genuine, downloadable 3D assets. The models are 
 - Model characteristics documented by its author: separate body panels, glass, trim, wheels/brakes, cockpit, lights, mechanical details, material work and four named animation clips.
 - The source model is authored with its front facing +X; the game loader rotates it into the road-forward direction.
 
+## Vehicle audio — six RPM engine loops
+
+- Source: [OpenGameArt — racing car engine sound loops](https://opengameart.org/content/racing-car-engine-sound-loops).
+- Licence: CC0 1.0 (public-domain dedication).
+- Bundled files: `assets/audio/engine/loop_0.wav`, `loop_1_0.wav`, `loop_2_0.wav`, `loop_3_0.wav`, `loop_4_0.wav`, and `loop_5_0.wav`.
+- Runtime: the six recorded RPM layers are crossfaded by vehicle speed and throttle, spatialized around the player, with a quieter procedural layer retained for low-frequency body and fallback.
+
 ## Runtime
 
 - Three.js and its GLTFLoader are distributed under their own upstream licence.

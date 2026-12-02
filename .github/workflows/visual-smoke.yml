@@ -31,6 +31,8 @@ jobs:
           done
           cat /tmp/qirol-shahar-http.log
           exit 1
+      - name: Verify bundled CC0 engine loops
+        run: node tests/verify-engine-audio.mjs
       - name: Load and play smoke test
         run: node tests/visual-smoke.mjs
       - name: Upload the in-game visual check

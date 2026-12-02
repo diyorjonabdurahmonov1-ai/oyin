@@ -64,6 +64,9 @@ try {
       civilian: !!civilian?.real && !!civilian?.mixer,
       car: !!hero?.m?.real && hero?.m?.wheels?.length === 4,
       pedestrians: game?.PEDS?.filter(p => p.kind === 'civ').length || 0,
+      pedestrianArchetypes: new Set(game?.PEDS?.filter(p => p.kind === 'civ').map(p => p.archetype)).size,
+      movingCars: game?.CARS?.filter(c => c.driver === 'ai').length || 0,
+      parkedCars: game?.CARS?.filter(c => !c.driver && !c.heroShowcase && !c.dead).length || 0,
       cars: game?.CARS?.length || 0
     };
   });
@@ -72,6 +75,8 @@ try {
   if (!realModels.civilian) throw new Error('Street pedestrians are not using the imported human GLB models.');
   if (!realModels.car) throw new Error('The nearby hero vehicle is not using the real CC0 sports-car GLB.');
   if (realModels.pedestrians < 8 || realModels.cars < 10) throw new Error('Smoke scene did not populate the expected pedestrians and vehicles.');
+  if (realModels.pedestrianArchetypes < 2) throw new Error('NPC bot archetypes are not varied.');
+  if (realModels.movingCars < 3 || realModels.parkedCars < 8) throw new Error('The smoke scene is missing the increased street traffic and parked cars.');
 
   const cityBehaviours = await page.evaluate(() => {
     const game = window.__game, oldWanted = game.me.wanted, oldPos = {x:game.me.x,z:game.me.z};
@@ -101,7 +106,7 @@ try {
       Object.assign(cruiser,old);
     }
     game.me.x = oldPos.x; game.me.z = oldPos.z; game.me.wanted = oldWanted;
-    return {footOfficerBacksOff,stationaryOfficerApproaches,cruiserBrakesAfterDismount,voiceCats:game.voiceCats,pedTarget:game.productionPedTarget,trafficTarget:game.productionTrafficTarget};
+    return {footOfficerBacksOff,stationaryOfficerApproaches,cruiserBrakesAfterDismount,voiceCats:game.voiceCats,pedTarget:game.productionPedTarget,trafficTarget:game.productionTrafficTarget,parkedTarget:game.productionParkedTarget};
   });
   if (!cityBehaviours.footOfficerBacksOff) throw new Error('On-foot police officers still block the player instead of giving escape space.');
   if (!cityBehaviours.stationaryOfficerApproaches) throw new Error('Officers should still approach a stationary player for arrest.');
@@ -109,8 +114,8 @@ try {
   if (!cityBehaviours.voiceCats.includes('civ_flee') || !cityBehaviours.voiceCats.includes('chat')) {
     throw new Error('Street reaction and conversation voice categories are missing.');
   }
-  if (cityBehaviours.productionPedTarget < 80 || cityBehaviours.productionTrafficTarget < 25) {
-    throw new Error('Production crowd and traffic targets were not raised.');
+  if (cityBehaviours.productionPedTarget < 100 || cityBehaviours.productionTrafficTarget < 42 || cityBehaviours.parkedTarget < 68) {
+    throw new Error('Production pedestrian, moving-traffic or parked-car targets were not raised.');
   }
 
   if (worldLandmarks.spawn.x !== -90 || worldLandmarks.spawn.z !== 90) {
@@ -118,10 +123,72 @@ try {
   }
 
   await page.locator('#nick').fill('SmokeTest');
-  await page.locator('#go').click();
+  const startHit = await page.locator('#go').evaluate(button => {
+    const rect = button.getBoundingClientRect();
+    const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+    return {
+      visible: !!(rect.width && rect.height) && getComputedStyle(button).visibility !== 'hidden',
+      hitIsButton: hit === button || button.contains(hit),
+      hitTag: hit?.tagName || null,
+      hitId: hit?.id || null,
+      pointerEvents: getComputedStyle(button).pointerEvents
+    };
+  });
+  if (!startHit.visible || !startHit.hitIsButton || startHit.pointerEvents === 'none') {
+    throw new Error('Start button is covered or not clickable: ' + JSON.stringify(startHit));
+  }
+  await page.screenshot({ path: 'artifacts/menu-before-start.png' });
+  await page.locator('#go').click({ timeout: 15000 });
   await page.waitForFunction(() => window.__game && window.__game.S?.state === 'play', null, { timeout: 20000 });
   if (await page.locator('#menu').isVisible()) throw new Error('Main menu did not close after starting.');
   if (!(await page.locator('#hud').isVisible())) throw new Error('In-game HUD did not become visible.');
+
+  // Wait for the six bundled CC0 RPM loops to decode in the unlocked browser audio context.
+  await page.waitForFunction(() => window.__engineAudioReady === true, null, { timeout: 30000 });
+  const engineAudio = await page.evaluate(() => {
+    const engine = window.__game?.EngineAudio;
+    return {
+      ready: !!engine?.ready,
+      samples: engine?.buffers?.length || 0,
+      channels: engine?.channels?.length || 0,
+      loopsPerChannel: engine?.channels?.map(channel => channel.loops.length) || []
+    };
+  });
+  if (!engineAudio.ready || engineAudio.samples !== 6 || engineAudio.channels !== 4 ||
+      engineAudio.loopsPerChannel.some(count => count !== 6)) {
+    throw new Error('Spatial multi-RPM engine samples did not initialise correctly: ' + JSON.stringify(engineAudio));
+  }
+
+  // Exercise event-to-voice routing: a civilian hit, a nearby scare, and a police chase.
+  const voiceProbe = await page.evaluate(() => {
+    const game = window.__game, events = [], originalSay = game.VOX.say;
+    const oldWanted = game.me.wanted, oldSpeed = game.me.spd, oldWantedTimer = game.me.wT;
+    const civilians = game.PEDS.filter(p => p.kind === 'civ' && !p.dead);
+    const victim = civilians[0], runner = civilians[1];
+    const snapshots = [victim, runner].filter(Boolean).map(p => ({
+      p, x:p.x, y:p.y, z:p.z, hp:p.hp, dead:p.dead, state:p.state, t:p.t, fx:p.fx, fz:p.fz
+    }));
+    game.VOX.say = category => { events.push(category); return true; };
+    try {
+      if (victim) { victim.hp = Math.max(20, victim.hp); victim.dead = false; game.damagePed(victim, 1, true, false); }
+      if (runner) { runner.dead = false; runner.state = 'walk'; runner.x = game.me.x + 4; runner.z = game.me.z; runner.y = game.me.y; game.scare(runner.x, runner.z, 5); }
+      game.me.wanted = 1; game.me.spd = 0;
+      const officer = game.makePed('cop');
+      officer.x = game.me.x + 6; officer.z = game.me.z; officer.y = game.me.y;
+      officer.vT = 0; officer.fireT = 999;
+      game.updPed(officer, .05, 36);
+      if (officer.h.g.parent) officer.h.g.parent.remove(officer.h.g);
+    } finally {
+      for (const old of snapshots) Object.assign(old.p, {x:old.x,y:old.y,z:old.z,hp:old.hp,dead:old.dead,state:old.state,t:old.t,fx:old.fx,fz:old.fz});
+      game.me.wanted = oldWanted; game.me.spd = oldSpeed; game.me.wT = oldWantedTimer;
+      game.VOX.say = originalSay;
+    }
+    return events;
+  });
+  for (const category of ['civ_hit', 'civ_flee', 'cop_chase']) {
+    if (!voiceProbe.includes(category)) throw new Error('Expected action-matched NPC voice was not triggered: ' + category + ' (' + voiceProbe.join(', ') + ')');
+  }
+
   await page.waitForTimeout(2500);
   await page.screenshot({ path: 'artifacts/qirol-shahar-world-desktop.png' });
 
@@ -146,7 +213,7 @@ try {
   if (!(await mobile.locator('#hud').isVisible())) throw new Error('Mobile HUD did not appear after starting.');
   if (errors.length) throw new Error('Browser JavaScript errors: ' + errors.join(' | '));
 
-  console.log('PASS: desktop and mobile play flows, five free rigged human GLBs, real CC0 car GLB, crowd density, 3D landmarks and game controls.');
+  console.log('PASS: desktop/mobile play flows, rigged human GLBs, diverse NPC bots, action-matched voices, six CC0 engine RPM loops with spatial channels, denser traffic, 3D landmarks and controls.');
 } finally {
   await browser.close();
 }
