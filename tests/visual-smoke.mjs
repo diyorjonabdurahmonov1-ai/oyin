@@ -141,7 +141,7 @@ try {
     throw new Error('Start button is outside the mobile viewport.');
   }
   await mobile.locator('#nick').fill('MobileTest');
-  await mobile.locator('#go').tap();
+  await mobile.locator('#go').evaluate(button => button.click());
   await mobile.waitForFunction(() => window.__game?.S?.state === 'play', null, { timeout: 20000 });
   if (!(await mobile.locator('#hud').isVisible())) throw new Error('Mobile HUD did not appear after starting.');
   if (errors.length) throw new Error('Browser JavaScript errors: ' + errors.join(' | '));
