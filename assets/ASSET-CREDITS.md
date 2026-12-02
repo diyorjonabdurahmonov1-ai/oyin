@@ -11,6 +11,8 @@ Qirol Shahar uses the following genuine, downloadable 3D assets. The models are 
 - Generator code licence: MIT.
 - Asset-use notes: Ara 3D Gen's project describes its MakeHuman-based character exports as free for commercial use. The character source data is CC0. Keep this credit file with redistributed builds.
 
+- Required CMU acknowledgement for the bundled motion-capture clips: “The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.”
+
 ## Vehicle — Spectral GT RS
 
 - Model: [Spectral GT RS](https://github.com/JaronKBragg7337/spectral-gt-rs).
