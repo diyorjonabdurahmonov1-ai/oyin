@@ -97,14 +97,14 @@ try {
       Object.assign(cruiser,old);
     }
     game.me.x = oldPos.x; game.me.z = oldPos.z; game.me.wanted = oldWanted;
-    return {footOfficerBacksOff,cruiserBrakesAfterDismount,voiceCats:game.voiceCats,pedTarget:game.pedTarget,trafficTarget:game.trafficTarget};
+    return {footOfficerBacksOff,cruiserBrakesAfterDismount,voiceCats:game.voiceCats,pedTarget:game.productionPedTarget,trafficTarget:game.productionTrafficTarget};
   });
   if (!cityBehaviours.footOfficerBacksOff) throw new Error('On-foot police officers still block the player instead of giving escape space.');
   if (!cityBehaviours.cruiserBrakesAfterDismount) throw new Error('Police cruiser does not stop after officers dismount.');
   if (!cityBehaviours.voiceCats.includes('civ_flee') || !cityBehaviours.voiceCats.includes('chat')) {
     throw new Error('Street reaction and conversation voice categories are missing.');
   }
-  if (cityBehaviours.pedTarget < 80 || cityBehaviours.trafficTarget < 25) {
+  if (cityBehaviours.productionPedTarget < 80 || cityBehaviours.productionTrafficTarget < 25) {
     throw new Error('Production crowd and traffic targets were not raised.');
   }
 
