@@ -2105,7 +2105,7 @@ const cam={pos:new V3(),ang:0,mode:0,snap:true,fov:62,look:new V3()};
 const REMOTE={};let netPresenceDirty=true,room=null,myPeer=null,netOn=false,myName='';
 function flashDmg(a){const d=$('dmg');d.style.transition='none';d.style.opacity=a;requestAnimationFrame(()=>{d.style.transition='opacity .6s';d.style.opacity=0;});}
 me.hum=buildHuman({skin:0xe0ac80,hair:0x15110d,shirt:0x2e6bd1,pants:0x2a3550,shoe:0xdddddd});scene.add(me.hum.g);setHumanWeapon(me.hum,1);
-{const sx=gl(4)+12.5,sz=gl(4)+13;me.x=sx;me.z=sz;me.y=.18;me.h=Math.PI;me.yaw=Math.PI;}
+{const sx=gl(3),sz=gl(5);me.x=sx;me.z=sz;me.y=.18;me.h=-Math.PI/4;me.yaw=-Math.PI/4;}
 const dirv=new V3();
 function inputs(){
   const typing=S.chat||S.shopOpen||me.dead||S.paused;
