@@ -2814,7 +2814,14 @@ function updCars(dt){
       }
       if(dx*dx+dz*dz>16)continue;
       if(Math.abs(lz)<c.T.L/2+.3&&Math.abs(lx)<c.T.W/2+.5&&dx*c.vx+dz*c.vz>0){
-        p.fx=c.vx/c.spd;p.fz=c.vz/c.spd;p.stun=2;p.state='flee';damagePed(p,c.spd*7,c.driver==='player',false);if(c.driver==='player'&&!p.dead)voxSay('civ_hit',p.x,p.y+1.6,p.z,{key:p,gcd:'hit',gcdT:3});p.x+=p.fx*.5;p.z+=p.fz*.5;sparks(p.x,p.y+1,p.z,3,p.fx,p.fz,[1,1,1]);
+        p.fx=c.vx/c.spd;p.fz=c.vz/c.spd;p.stun=2;p.state='flee';
+        const playerCausedImpact=c.driver==='player';
+        damagePed(p,c.spd*7,playerCausedImpact,false);
+        if(!playerCausedImpact&&p.kind==='civ'&&!p.dead&&dist2(p.x,p.z,me.x,me.z)<55*55&&S.t>(p.hitVoiceAt||0)){
+          p.hitVoiceAt=S.t+3.5;
+          voxSay('civ_hit',p.x,p.y+1.6,p.z,{key:p,gcd:'traffic-hit-voice',gcdT:2.5,vol:.85});
+        }
+        p.x+=p.fx*.5;p.z+=p.fz*.5;sparks(p.x,p.y+1,p.z,3,p.fx,p.fz,[1,1,1]);
         if(c.driver==='player')crime(p.kind==='cop'?3:1,'Piyodani bosish');AU.hit(c.spd*.6);}}
     if(!me.car&&!me.dead&&me.invuln<=0&&c.spd>5){const dx=me.x-c.x,dz=me.z-c.z;if(dx*dx+dz*dz<16){const lz=dx*fx_+dz*fz_,lx=dx*Math.cos(c.h)-dz*Math.sin(c.h);
       if(Math.abs(lz)<c.T.L/2+.3&&Math.abs(lx)<c.T.W/2+.5&&dx*c.vx+dz*c.vz>0){hurtMe(c.spd*2.2,null);me.vx=c.vx*.5;me.vz=c.vz*.5;me.invuln=.8;shake=.5;}}}
