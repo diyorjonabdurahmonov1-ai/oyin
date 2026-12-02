@@ -50,6 +50,17 @@ jobs:
             --animations locomotion,shooter,emotes \
             --out assets/people
 
+      - name: Generate additional lightweight realistic pedestrians
+        env:
+          ARA3D_CACHE: ${{ github.workspace }}/.ara3d-cache
+        run: |
+          npx --yes ara3d@0.22.0 export \
+            --random 4-8 \
+            --formats glb \
+            --detail low \
+            --animations locomotion,shooter,emotes \
+            --out assets/people
+
       - name: Download the CC0 game-ready sports car
         run: |
           mkdir -p assets/vehicles
