@@ -76,7 +76,7 @@ try {
   const cityBehaviours = await page.evaluate(() => {
     const game = window.__game, oldWanted = game.me.wanted, oldPos = {x:game.me.x,z:game.me.z};
     const ped = game.PEDS.find(p => p.kind === 'civ' && !p.dead);
-    let footOfficerBacksOff = false, cruiserBrakesAfterDismount = false;
+    let footOfficerBacksOff = false, stationaryOfficerApproaches = false, cruiserBrakesAfterDismount = false;
     game.me.x = 0; game.me.z = 0; game.me.car = null; game.me.dead = false; game.me.wanted = 1; game.me.spd = 5;
     if (ped) {
       const oldPed = {kind:ped.kind,x:ped.x,z:ped.z,y:ped.y,rot:ped.rot,state:ped.state,stun:ped.stun,fireT:ped.fireT,dead:ped.dead,t:ped.t};
@@ -85,6 +85,10 @@ try {
       game.updPed(ped,.5,before*before);
       const after = Math.hypot(ped.x-game.me.x,ped.z-game.me.z);
       footOfficerBacksOff = after > before;
+      game.me.spd=0;ped.kind='cop';ped.dead=false;ped.stun=0;ped.x=3;ped.z=0;ped.rot=-Math.PI/2;
+      const stillBefore=Math.hypot(ped.x-game.me.x,ped.z-game.me.z);
+      game.updPed(ped,.5,stillBefore*stillBefore);
+      stationaryOfficerApproaches=Math.hypot(ped.x-game.me.x,ped.z-game.me.z)<stillBefore;
       Object.assign(ped,oldPed);
     }
     const cruiser = game.CARS.find(c => c.driver === 'ai' && !c.dead);
@@ -97,9 +101,10 @@ try {
       Object.assign(cruiser,old);
     }
     game.me.x = oldPos.x; game.me.z = oldPos.z; game.me.wanted = oldWanted;
-    return {footOfficerBacksOff,cruiserBrakesAfterDismount,voiceCats:game.voiceCats,pedTarget:game.productionPedTarget,trafficTarget:game.productionTrafficTarget};
+    return {footOfficerBacksOff,stationaryOfficerApproaches,cruiserBrakesAfterDismount,voiceCats:game.voiceCats,pedTarget:game.productionPedTarget,trafficTarget:game.productionTrafficTarget};
   });
   if (!cityBehaviours.footOfficerBacksOff) throw new Error('On-foot police officers still block the player instead of giving escape space.');
+  if (!cityBehaviours.stationaryOfficerApproaches) throw new Error('Officers should still approach a stationary player for arrest.');
   if (!cityBehaviours.cruiserBrakesAfterDismount) throw new Error('Police cruiser does not stop after officers dismount.');
   if (!cityBehaviours.voiceCats.includes('civ_flee') || !cityBehaviours.voiceCats.includes('chat')) {
     throw new Error('Street reaction and conversation voice categories are missing.');
