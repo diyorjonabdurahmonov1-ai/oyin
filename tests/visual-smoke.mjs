@@ -77,23 +77,24 @@ try {
     const game = window.__game, oldWanted = game.me.wanted, oldPos = {x:game.me.x,z:game.me.z};
     const ped = game.PEDS.find(p => p.kind === 'civ' && !p.dead);
     let footOfficerBacksOff = false, cruiserBrakesAfterDismount = false;
+    game.me.x = 0; game.me.z = 0; game.me.car = null; game.me.dead = false; game.me.wanted = 1; game.me.spd = 5;
     if (ped) {
-      game.me.x = 0; game.me.z = 0; game.me.car = null; game.me.dead = false; game.me.wanted = 1; game.me.spd = 5;
+      const oldPed = {kind:ped.kind,x:ped.x,z:ped.z,y:ped.y,rot:ped.rot,state:ped.state,stun:ped.stun,fireT:ped.fireT,dead:ped.dead,t:ped.t};
       ped.kind = 'cop'; ped.dead = false; ped.stun = 0; ped.fireT = 99; ped.x = 3; ped.z = 0; ped.rot = -Math.PI/2;
       const before = Math.hypot(ped.x-game.me.x,ped.z-game.me.z);
       game.updPed(ped,.5,before*before);
       const after = Math.hypot(ped.x-game.me.x,ped.z-game.me.z);
       footOfficerBacksOff = after > before;
-      ped.kind = 'civ'; ped.state = 'walk'; ped.t = 0;
+      Object.assign(ped,oldPed);
     }
     const cruiser = game.CARS.find(c => c.driver === 'ai' && !c.dead);
     if (cruiser) {
-      const oldCops = cruiser.cops, oldSpeed = cruiser.spd;
-      cruiser.cops = true; cruiser.spd = 4;
+      const old = {x:cruiser.x,z:cruiser.z,cops:cruiser.cops,spd:cruiser.spd,siren:cruiser.siren,kind:cruiser.kind};
+      cruiser.kind = 'cop'; cruiser.cops = true; cruiser.x = 0; cruiser.z = 8; cruiser.spd = 4;
       const input = {steer:0,thr:0,brk:0,hb:false};
       game.copCar(cruiser,.1,input);
       cruiserBrakesAfterDismount = input.brk === 1 && input.thr === 0;
-      cruiser.cops = oldCops; cruiser.spd = oldSpeed;
+      Object.assign(cruiser,old);
     }
     game.me.x = oldPos.x; game.me.z = oldPos.z; game.me.wanted = oldWanted;
     return {footOfficerBacksOff,cruiserBrakesAfterDismount,voiceCats:game.voiceCats,pedTarget:game.pedTarget,trafficTarget:game.trafficTarget};
