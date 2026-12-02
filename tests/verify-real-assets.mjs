@@ -13,7 +13,7 @@ function readGlbJson(buffer, name) {
 
 const peopleDir = 'assets/people';
 const people = (await readdir(peopleDir)).filter(name => name.toLowerCase().endsWith('.glb')).sort();
-if (people.length < 3) throw new Error('Expected at least three exported people GLBs; found ' + people.length);
+if (people.length < 8) throw new Error('Expected at least eight exported people GLBs; found ' + people.length);
 
 for (const file of people) {
   const path = join(peopleDir, file);
