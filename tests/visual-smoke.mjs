@@ -105,6 +105,7 @@ try {
   }
   if (cityBehaviours.pedTarget < 80 || cityBehaviours.trafficTarget < 25) {
     throw new Error('Production crowd and traffic targets were not raised.');
+  }
 
   if (worldLandmarks.spawn.x !== -90 || worldLandmarks.spawn.z !== 90) {
     throw new Error('The player did not spawn at the cinematic city viewpoint.');
