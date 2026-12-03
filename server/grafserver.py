@@ -13,7 +13,7 @@ import json, os, re, threading, time, random
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 
-HOST, PORT = '127.0.0.1', int(os.environ.get('PORT', '8787'))
+HOST, PORT = os.environ.get('HOST', '127.0.0.1'), int(os.environ.get('PORT', '8787'))
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data')
 CELL = 64.0          # metres, same as the game
 CELL_DOTS = 6000     # per cell; a full cell paints over its own oldest dots only

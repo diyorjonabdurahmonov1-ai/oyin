@@ -6,14 +6,31 @@
 #   /opt/qirolgraf/                     the program and its data
 #   /etc/systemd/system/qirolgraf.service
 #   /etc/caddy/Caddyfile                one site block appended (backup kept as Caddyfile.bak.qirol)
-# The service runs as its own unprivileged user, listens only on 127.0.0.1, can write only to its data folder,
+#   (or, when Caddy runs in Docker: that container's mounted Caddyfile, reloaded inside the container)
+# The service runs as its own unprivileged user, listens only on 127.0.0.1 (or the Docker network gateway), can write only to its data folder,
 # and is limited to 300 MB of memory and half a CPU core, so it cannot slow down or harm your other apps.
 set -e
+BIND=127.0.0.1
 DOMAIN="${DOMAIN:-148-135-209-79.sslip.io}"
 DIR=/opt/qirolgraf
 SRC=https://qirolshahar.github.io/server/grafserver.py
 
 command -v python3 >/dev/null || { apt-get update -y && apt-get install -y python3; }
+
+# Caddy running inside Docker (e.g. a compose project): it reaches us through its network's gateway address
+CCT=""
+if [ ! -f /etc/caddy/Caddyfile ] && command -v docker >/dev/null; then
+  CCT=$(docker ps --format '{{.Names}} {{.Image}} {{.Ports}}' | awk '$2 ~ /caddy/ && /443->443/ {print $1; exit}')
+  if [ -n "$CCT" ]; then
+    NET=$(docker inspect "$CCT" --format '{{range $k,$v := .NetworkSettings.Networks}}{{$k}}{{"\n"}}{{end}}' | head -1)
+    BIND=$(docker network inspect "$NET" --format '{{range .IPAM.Config}}{{.Gateway}}{{end}}')
+    SUBNET=$(docker network inspect "$NET" --format '{{range .IPAM.Config}}{{.Subnet}}{{end}}')
+    HOSTCF=$(docker inspect "$CCT" --format '{{range .Mounts}}{{if eq .Destination "/etc/caddy/Caddyfile"}}{{.Source}}{{end}}{{end}}')
+    [ -z "$HOSTCF" ] && HOSTCF=$(docker inspect "$CCT" --format '{{range .Mounts}}{{if eq .Destination "/etc/caddy"}}{{.Source}}/Caddyfile{{end}}{{end}}')
+    echo "Caddy in Docker: $CCT (network $NET, gateway $BIND, file $HOSTCF)"
+    [ -z "$BIND" ] && { echo "Could not read the Docker network gateway"; exit 1; }
+  fi
+fi
 
 # pick a free local port (8787 unless something else already uses it); keep the one chosen before
 PORT=""
@@ -33,16 +50,18 @@ chown -R qirolgraf:qirolgraf "$DIR/data"
 cat > /etc/systemd/system/qirolgraf.service <<EOF
 [Unit]
 Description=Qirol Shahar graffiti server
-After=network.target
+After=network.target docker.service
+StartLimitIntervalSec=0
 
 [Service]
 ExecStart=/usr/bin/python3 $DIR/grafserver.py
 WorkingDirectory=$DIR
 Environment=PORT=$PORT
+Environment=HOST=$BIND
 User=qirolgraf
 Group=qirolgraf
 Restart=always
-RestartSec=2
+RestartSec=3
 # isolation and limits
 MemoryMax=300M
 CPUQuota=50%
@@ -59,11 +78,30 @@ EOF
 systemctl daemon-reload
 systemctl enable qirolgraf >/dev/null 2>&1
 systemctl restart qirolgraf
-sleep 1
-curl -fsS "http://127.0.0.1:$PORT/health" && echo "  <- graffiti server OK on 127.0.0.1:$PORT"
+sleep 2
+curl -fsS "http://$BIND:$PORT/health" && echo "  <- graffiti server OK on $BIND:$PORT" || echo "Warning: the service did not answer yet (check: journalctl -u qirolgraf -n 20)"
 
 CF=/etc/caddy/Caddyfile
-if [ -f "$CF" ] && command -v caddy >/dev/null; then
+if [ -n "$CCT" ]; then
+  # the firewall must let the Caddy container reach us (only from that Docker network)
+  if command -v ufw >/dev/null && ufw status | grep -q "Status: active"; then ufw allow from "$SUBNET" to any port "$PORT" proto tcp comment qirolgraf >/dev/null && echo "ufw: allowed $SUBNET -> $PORT"; fi
+  if [ -z "$HOSTCF" ] || [ ! -f "$HOSTCF" ]; then
+    echo "Could not find the Caddyfile of $CCT on the host. Add this block to it by hand and reload Caddy:"
+    printf '%s {\n\treverse_proxy %s:%s\n}\n' "$DOMAIN" "$BIND" "$PORT"
+  else
+    cp "$HOSTCF" "$HOSTCF.bak.qirol"
+    awk 'BEGIN{skip=0} /^# qirolgraf begin/{skip=1} !skip{print} /^# qirolgraf end/{skip=0}' "$HOSTCF.bak.qirol" > /tmp/qirol.cf
+    printf '\n# qirolgraf begin (Qirol Shahar graffiti server)\n%s {\n\treverse_proxy %s:%s\n}\n# qirolgraf end\n' "$DOMAIN" "$BIND" "$PORT" >> /tmp/qirol.cf
+    # write in place (keeps the file the container has mounted), then reload: an invalid config is refused and the old one keeps running
+    cat /tmp/qirol.cf > "$HOSTCF"; rm -f /tmp/qirol.cf
+    if docker exec "$CCT" caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile; then
+      echo "Caddy ($CCT): https://$DOMAIN -> $BIND:$PORT (your other sites are unchanged)"
+    else
+      cat "$HOSTCF.bak.qirol" > "$HOSTCF"
+      echo "Caddy refused the new config; the Caddyfile was restored and your sites keep running as before."
+    fi
+  fi
+elif [ -f "$CF" ] && command -v caddy >/dev/null; then
   cp "$CF" "$CF.bak.qirol"
   # remove an older block of ours, then add the current one
   awk -v d="$DOMAIN" 'BEGIN{skip=0} $0 ~ "^# qirolgraf begin"{skip=1} !skip{print} $0 ~ "^# qirolgraf end"{skip=0}' "$CF.bak.qirol" | \
