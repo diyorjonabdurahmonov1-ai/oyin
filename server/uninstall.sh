@@ -13,7 +13,7 @@ elif command -v docker >/dev/null; then
   if [ -n "$CCT" ]; then
     H=$(docker inspect "$CCT" --format '{{range .Mounts}}{{if eq .Destination "/etc/caddy/Caddyfile"}}{{.Source}}{{end}}{{end}}')
     [ -z "$H" ] && H=$(docker inspect "$CCT" --format '{{range .Mounts}}{{if eq .Destination "/etc/caddy"}}{{.Source}}/Caddyfile{{end}}{{end}}')
-    if [ -f "$H" ] && grep -q "^# qirolgraf begin" "$H"; then cp "$H" "$H.bak.qirol-remove"; strip "$H"; docker exec -i "$CCT" caddy reload --config /dev/stdin --adapter caddyfile < "$HOSTCF" || true; fi
+    if [ -f "$H" ] && grep -q "^# qirolgraf begin" "$H"; then cp "$H" "$H.bak.qirol-remove"; strip "$H"; docker exec -i "$CCT" caddy reload --config /dev/stdin --adapter caddyfile < "$H" || true; fi
   fi
 fi
 if [ -n "$PORT" ] && command -v ufw >/dev/null; then ufw status numbered | grep qirolgraf | grep -o '^\[ *[0-9]*' | tr -d '[ ' | sort -rn | while read n; do yes | ufw delete "$n" >/dev/null; done; fi
