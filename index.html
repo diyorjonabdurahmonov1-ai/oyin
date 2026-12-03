@@ -744,7 +744,7 @@ button{cursor:pointer}
     <input id="ptext" maxlength="24" placeholder="Devor yoki yerga yozuv (24 belgigacha)" autocomplete="off">
     <div class="row"><button class="btn" id="pwrite" type="button">YOZISH</button><button class="btn alt" id="pclose" type="button">YOPISH</button></div>
     <div style="font-size:13px;color:var(--mut)">Chizish: chap tugma (telefonda OT tugmasi)ni bosib turing. Devorga ham, yerga ham chizish va yozish mumkin: kerakli joyga qarab turing.</div></div></div>
-  <div id="pause" class="ov" hidden><div class="card"><h2>PAUZA</h2><div class="row"><button class="btn" id="bRes">DAVOM ETISH</button><button class="btn alt" id="bSet2" type="button">SOZLAMALAR</button><button class="btn alt" id="bMenu">MENYU</button></div></div></div>
+  <div id="pause" class="ov" hidden><div class="card"><h2>PAUZA</h2><div class="row"><button class="btn" id="bRes">DAVOM ETISH</button><button class="btn alt" id="bSet2" type="button">SOZLAMALAR</button><button class="btn alt" id="bFS" type="button">TO‘LIQ EKRAN</button><button class="btn alt" id="bMenu">MENYU</button></div></div></div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -4248,11 +4248,19 @@ chips('oVox',[['Yoqilgan',true],['O‘chiq',false]],()=>S.voices,v=>{S.voices=v;
 chips('oMic',[['Yoqilgan',true],['O‘chiq',false]],()=>S.mic,v=>{S.mic=v;});
 chips('oHear',[['Yoqilgan',true],['O‘chiq',false]],()=>S.hear,v=>{S.hear=v;if(!v&&tts){try{tts.stop();}catch(e){}ttsQ.length=0;}});
 $('nick').value=S.name||'';
+/* full screen: entered on game start (a user click), toggled from the pause menu; phones also lock to landscape */
+function goFS(on){const d=document,el=d.documentElement;const cur=d.fullscreenElement||d.webkitFullscreenElement;
+  try{if(on===false||(on===undefined&&cur)){if(cur)(d.exitFullscreen||d.webkitExitFullscreen).call(d);return;}
+    if(cur)return;const f=el.requestFullscreen||el.webkitRequestFullscreen;if(!f)return;const r=f.call(el,{navigationUI:'hide'});
+    const lock=()=>{try{if(isTouch&&screen.orientation&&screen.orientation.lock)screen.orientation.lock('landscape').catch(()=>{});}catch(e){}};
+    if(r&&r.then)r.then(lock).catch(()=>{});else lock();}catch(e){}}
 $('go').onclick=()=>{
+  goFS(true);
   S.name=($('nick').value.trim()||'').slice(0,14);save();$('voice').hidden=isTouch||!((dict||S.p2p)&&S.mic);if(S.p2p&&S.mic){window.P2PVoice.enable().then(ok=>{if(!ok)toast('Mikrofon ruxsati berilmadi: faqat eshitasiz');});}myName=S.name||myName||('Oyinchi'+(100+Math.floor(Math.random()*900)));
   AU.init();AU.setOn(S.sound);VOX.load();applyQLevel();S.state='play';$('menu').hidden=true;$('hud').hidden=false;$('touch').hidden=!isTouch;cam.snap=true;updateObj();netPresenceDirty=true;
   toast('Xush kelibsiz, '+myName+'!');setTimeout(()=>{try{if(!isTouch&&!ptr.noLock){const r=canvasEl.requestPointerLock();if(r&&r.catch)r.catch(()=>{ptr.noLock=true;});}}catch(e){ptr.noLock=true;}},50);
 };
+$('bFS').onclick=()=>goFS();
 function toMenu(){S.state='menu';$('menu').hidden=false;$('hud').hidden=true;$('touch').hidden=true;$('pause').hidden=true;if(document.pointerLockElement)document.exitPointerLock();bigMsg('');}
 addEventListener('pointerdown',()=>{AU.init();VOX.load();EngineAudio.load();},{once:true});addEventListener('keydown',()=>{AU.init();VOX.load();EngineAudio.load();},{once:true});
 
