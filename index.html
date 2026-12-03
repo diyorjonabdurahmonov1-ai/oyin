@@ -1,4 +1,4 @@
-<!doctype html><html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:dark}[hidden]{display:none!important}html,body{margin:0}
+<!doctype html><html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Qirol Shahar"><meta name="theme-color" content="#06080c"><link rel="manifest" href="manifest.json"><style>:root{color-scheme:dark}[hidden]{display:none!important}html,body{margin:0}
 /* Modal, shop and pause surfaces */
 .ov{
   background:
@@ -333,6 +333,8 @@ button{cursor:pointer}
 .btn{padding:13px 22px;background:linear-gradient(100deg,#ffb400,#ff7a30);color:#1a1000;border:0;font-family:var(--font-d);font-weight:700;font-size:17px;letter-spacing:.14em;min-height:48px}
 .btn.alt{background:rgba(255,255,255,.14);color:var(--fg)}
 #tV{left:calc(var(--gl) + 150px);bottom:170px;background:rgba(63,217,196,.4)}
+#ioshint{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);transform:translateX(-50%);z-index:20;width:min(420px,92vw);background:rgba(6,8,12,.94);border:1px solid rgba(223,184,126,.5);border-radius:10px;padding:12px 14px;color:#fff;font:600 14px/1.35 system-ui,sans-serif}#ioshint button{display:block;margin:8px 0 0 auto;padding:6px 16px;border:0;border-radius:6px;background:#3fd9c4;color:#06201c;font-weight:700}
+#lock{position:absolute;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;border:2px solid #ff3b30;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.6),0 0 10px rgba(255,59,48,.7);pointer-events:none;z-index:2}#lock.on{border-width:3px;transform:scale(.8)}
 #tV.talk{background:rgba(255,59,48,.8);border-color:#fff;animation:pulse .8s infinite}
 #voice{pointer-events:auto;cursor:pointer;touch-action:none}
 #tM{left:calc(var(--gl) + 150px);bottom:236px;width:52px;height:52px;background:rgba(255,200,61,.35)}
@@ -674,8 +676,8 @@ button{cursor:pointer}
     <div id="carp" hidden><div id="spd">0<small>KM/H</small></div><div class="bar" id="carhp"><i></i></div><div id="radio"></div></div>
     <div id="prog" class="bar" hidden><i style="background:var(--gold)"></i></div>
     <div id="prompt" hidden></div>
-    <div id="voice" hidden><span id="vdot"></span><b>V</b><span id="vtxt">Gapirish uchun V ni bosib turing</span></div>
-    <div id="cross" hidden></div>
+    <div id="voice" hidden><span id="vdot"></span><b>V</b><span id="vtxt">Mikrofon: V (yoqish / o‘chirish)</span></div>
+    <div id="cross" hidden></div><div id="lock" hidden></div>
   </div>
   <input id="chatin" maxlength="120" enterkeyhint="send" placeholder="Xabar yozing va Enter bosing" autocomplete="off">
   <div id="big"></div>
@@ -3070,7 +3072,7 @@ function explodeCar(c,byMe){
 function enterCar(c){
   if(c.dead||c.remote||me.car)return;
   if(c.driver==='ai'||c.driver==='cop'){const p=pedFromCar(c);if(c.kind==='cop')crime(Math.max(2,me.wanted),'Politsiya mashinasini o‘g‘irlash');else crime(Math.max(1,me.wanted),'Mashina o‘g‘irlash');}
-  c.driver='player';setRealCarShadow(c,true);c.ai=null;me.car=c;if(MUSIC.list.length)AU.station=4;me.hum.g.visible=false;me.invuln=.3;
+  c.driver='player';setRealCarShadow(c,true);aimT=null;$('lock').hidden=true;c.ai=null;me.car=c;if(MUSIC.list.length)AU.station=4;me.hum.g.visible=false;me.invuln=.3;
   c.m.beam.visible=true;objEvent('car');
   netPresenceDirty=true;
 }
@@ -3209,6 +3211,38 @@ function rayWorld(ox,oy,oz,dx,dy,dz,maxT,skipCar){
   return res;
 }
 const camDir=new V3(),camPos=new V3();let hudAcc=0;
+let aimT=null,aimScan=0;
+function aimTargets(f){
+  for(const p of PEDS)if(!p.dead&&!p.gone&&p.h.g.visible)f(p.x,p.y+1.25,p.z,p.kind==='cop'?.25:(p.state==='attack'||p.hostile?.2:0));
+  for(const id in REMOTE){const r=REMOTE[id];if(!r.hide&&!r.v)f(r.x,r.y+1.2,r.z,.3);}
+  if(clerk&&!clerk.dead)f(clerk.x,clerk.y+1.2,clerk.z,.1);
+}
+function findAimTarget(){
+  let best=null,bs=1e9;const cy=Math.atan2(camDir.x,camDir.z);
+  aimTargets((x,y,z,pri)=>{
+    const dx=x-camPos.x,dy=y-camPos.y,dz=z-camPos.z,h=Math.hypot(dx,dz),d=Math.hypot(h,dy);if(d<2||d>58)return;
+    const ang=Math.abs(wrapPi(Math.atan2(dx,dz)-cy));if(ang>.42)return;
+    const sc=ang*2.4+d/58-pri;if(sc>=bs)return;
+    if(rayCols(camPos.x,camPos.y,camPos.z,dx/d,dy/d,dz/d,d)<d-.6)return; /* behind a wall */
+    bs=sc;best={x,y,z,d};
+  });
+  return best;
+}
+function updAimAssist(dt){
+  const w=WEAP[me.wi],el=$('lock');
+  if(!isTouch||me.car||me.dead||me.wi===0||w.spray||w.melee||S.paused||me.interior&&!clerk){aimT=null;el.hidden=true;return;}
+  aimScan-=dt;if(aimScan<=0){aimScan=.12;aimT=findAimTarget();}
+  if(!aimT){el.hidden=true;return;}
+  const firing=TC.fire;
+  if(firing){
+    const dx=aimT.x-camPos.x,dy=aimT.y-camPos.y,dz=aimT.z-camPos.z;
+    me.yaw=dampAng(me.yaw,Math.atan2(dx,dz),14,dt);me.pitch=damp(me.pitch,clamp(Math.atan2(dy,Math.hypot(dx,dz)),-1.2,1.2),14,dt);
+  }
+  _lv.set(aimT.x,aimT.y,aimT.z).project(camera);
+  if(_lv.z>1){el.hidden=true;return;}
+  el.hidden=false;el.classList.toggle('on',!!firing);el.style.transform='translate('+((_lv.x+1)/2*innerWidth).toFixed(0)+'px,'+((1-_lv.y)/2*innerHeight).toFixed(0)+'px)'+(firing?' scale(.8)':'');
+}
+const _lv=new THREE.Vector3();
 function fireWeapon(){
   const w=WEAP[me.wi];
   if(w.spray)return;
@@ -3227,7 +3261,9 @@ function fireWeapon(){
   let hitAny=false;
   for(let k=0;k<pel;k++){
     const sp=w.spread*(me.aim?.6:1.2)*(me.spd>2?1.6:1);
-    let dx=camDir.x+(Math.random()-.5)*sp,dy=camDir.y+(Math.random()-.5)*sp,dz=camDir.z+(Math.random()-.5)*sp;const l=Math.hypot(dx,dy,dz);dx/=l;dy/=l;dz/=l;
+    let bx=camDir.x,by=camDir.y,bz=camDir.z;
+    if(aimT&&isTouch){const ax=aimT.x-camPos.x,ay=aimT.y-camPos.y,az=aimT.z-camPos.z,al=Math.hypot(ax,ay,az);bx=ax/al;by=ay/al;bz=az/al;}
+    let dx=bx+(Math.random()-.5)*sp,dy=by+(Math.random()-.5)*sp,dz=bz+(Math.random()-.5)*sp;const l=Math.hypot(dx,dy,dz);dx/=l;dy/=l;dz/=l;
     const r=rayWorld(camPos.x,camPos.y,camPos.z,dx,dy,dz,90,me.car);
     const hx=camPos.x+dx*r.t,hy=camPos.y+dy*r.t,hz=camPos.z+dz*r.t;
     addTracer(mx,my,mz,hx,hy,hz,.07);
@@ -3454,6 +3490,7 @@ function updFoot(dt){
   if(me.aim||(firing&&me.wi>0))me.h=dampAng(me.h,me.yaw,16,dt);else if(me.spd>.4)me.h=dampAng(me.h,Math.atan2(me.vx,me.vz),12,dt);
   me.fireT=Math.max(0,me.fireT-dt);me.invuln=Math.max(0,me.invuln-dt);me.punch=Math.max(0,(me.punch||0)-dt);
   if(me.reloadT>0){me.reloadT-=dt;if(me.reloadT<=0)finishReload();}
+  updAimAssist(dt);
   if(!typing&&firing&&(ptr.locked||ptr.noLock||TC.fire)){if(WEAP[me.wi].spray){if(!me.interior)sprayTick(dt);}else if(WEAP[me.wi].auto||!me._fh){fireWeapon();me._fh=true;}}
   if(!firing)me._fh=false;
   if(!me.dead&&me.hp>0&&me.hp<100&&false)me.hp+=dt;
@@ -3853,12 +3890,12 @@ function startTalk(){
       if(micAsking)return;micAsking=true;toast('Mikrofonga ruxsat so‘ralmoqda... "Ruxsat berish"ni bosing');
       window.P2PVoice.retry().then(ok=>{micAsking=false;
         if(!ok){toast('Mikrofonga ruxsat yo‘q. Brauzer sozlamalarida shu saytga mikrofon ruxsatini yoqing');return;}
-        if(isTouch){toast('Mikrofon yoqildi: gapiryapsiz');startTalk();}else toast('Mikrofon yoqildi: V ni bosib turib gapiring');});
-      return;}window.P2PVoice.setTalk(true);talking=true;netPresenceDirty=true;$('voice').classList.add('on');$('vtxt').textContent='Gapiryapsiz...';return;}
+        toast('Mikrofon yoqildi: gapiryapsiz (o‘chirish uchun yana bosing)');startTalk();});
+      return;}window.P2PVoice.setTalk(true);talking=true;netPresenceDirty=true;$('voice').classList.add('on');$('vtxt').textContent='Mikrofon yoniq · o‘chirish: V';return;}
   if(!dict||!S.mic||talking||S.chat||me.dead)return;
   try{const p=dict.start();if(p&&p.catch)p.catch(e=>{if(e&&e.code==='not_granted')toast('Mikrofon ruxsati berilmadi');else if(e&&e.code!=='dismissed')toast('Ovozli yozish ishga tushmadi');});}catch(e){}
 }
-function stopTalk(){if(S.p2p){if(talking){window.P2PVoice.setTalk(false);talking=false;netPresenceDirty=true;$('voice').classList.remove('on');$('vtxt').textContent='Gapirish uchun V ni bosib turing';}return;}if(dict&&talking){try{const p=dict.stop();if(p&&p.catch)p.catch(()=>{});}catch(e){}}}
+function stopTalk(){if(S.p2p){if(talking){window.P2PVoice.setTalk(false);talking=false;netPresenceDirty=true;$('voice').classList.remove('on');$('vtxt').textContent='Mikrofon: V (yoqish / o‘chirish)';}return;}if(dict&&talking){try{const p=dict.stop();if(p&&p.catch)p.catch(()=>{});}catch(e){}}}
 function speakRemote(m){
   if(!tts||!S.hear||!S.sound||S.state!=='play')return;
   const voices=['buttery','airy','glassy','rounded'];
@@ -3880,7 +3917,7 @@ async function initVoice(){
   if(dict){
     dict.onPartial(({text})=>{$('vtxt').textContent=text||'Tinglanmoqda...';});
     dict.onFinal(({text})=>{sendVoice(text);$('vtxt').textContent='Yuborildi';});
-    dict.onState(({state})=>{talking=state==='listening';$('voice').classList.toggle('on',talking);if(talking)$('vtxt').textContent='Tinglanmoqda... gapiring';else if(!hudCache.vkeep)setTimeout(()=>{if(!talking)$('vtxt').textContent='Gapirish uchun V ni bosib turing';},1500);});
+    dict.onState(({state})=>{talking=state==='listening';$('voice').classList.toggle('on',talking);if(talking)$('vtxt').textContent='Tinglanmoqda... gapiring';else if(!hudCache.vkeep)setTimeout(()=>{if(!talking)$('vtxt').textContent='Mikrofon: V (yoqish / o‘chirish)';},1500);});
   }
   const st=$('vst');st.innerHTML=(dict?'<b>Ovozli chat:</b> V tugmasini bosib turing va gapiring. Nutq matnga aylanadi'+(tts?', boshqa o‘yinchilar uni ovoz bilan eshitadi.':'.'):'Ovozli yozish bu brauzerda mavjud emas, matnli chat (T) ishlaydi.');
 }
@@ -4241,7 +4278,7 @@ $('chatin').addEventListener('keydown',e=>{
 addEventListener('keydown',e=>{
   if(S.chat)return;
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','Tab'].includes(e.code))e.preventDefault();
-  K[e.code]=true;if(e.code==='KeyV'&&!e.repeat&&S.state==='play'&&!S.paused){startTalk();return;}if(e.repeat||S.state==='menu')return;
+  K[e.code]=true;if(e.code==='KeyV'&&!e.repeat&&S.state==='play'&&!S.paused&&!S.chat){if(talking)stopTalk();else startTalk();return;}if(e.repeat||S.state==='menu')return;
   if(e.code==='Escape'&&(ptr.locked||performance.now()-(ptr.lostAt||0)<350))return;
   if(S.setOpen&&(e.code==='Escape'||e.code==='KeyP')){closeSettings();return;}
   if(e.code==='KeyP'||e.code==='Escape'){if(S.paintOpen){closePaint(true);return;}if(S.shopOpen){closeShop();return;}setPause(!S.paused);return;}
@@ -4258,7 +4295,7 @@ addEventListener('keydown',e=>{
   if(e.code==='KeyH'&&me.car){AU.horn();for(const p of PEDS)if(p.kind==='civ'&&!p.dead&&dist2(p.x,p.z,me.car.x,me.car.z)<180&&Math.abs(wrapPi(Math.atan2(p.x-me.car.x,p.z-me.car.z)-me.car.h))<.72){p.state='flee';p.t=0;p.fx=Math.sin(me.car.h);p.fz=Math.cos(me.car.h);voxSay('civ_flee',p.x,p.y+1.6,p.z,{key:p,gcd:'horn-reaction',gcdT:3.5,vol:.8});}}
   if(e.code==='KeyT'){e.preventDefault();openChat();}
 });
-addEventListener('keyup',e=>{K[e.code]=false;if(e.code==='KeyV')stopTalk();});
+addEventListener('keyup',e=>{K[e.code]=false;});
 addEventListener('blur',()=>{for(const k in K)K[k]=false;ptr.lmb=ptr.rmb=false;});
 const canvasEl=glc;
 canvasEl.addEventListener('mousedown',e=>{
@@ -4304,8 +4341,7 @@ if(isTouch){
   });
 }
 function updTouchMode(){if(!isTouch)return;$('tV').hidden=!((dict||S.p2p)&&S.mic);{const v=$('tV'),on=!!talking;if(v.classList.contains('talk')!==on){v.classList.toggle('talk',on);v.textContent=on?'GAPIRYAPSIZ':'MIKROFON';}}$('tC').hidden=!(me.wi===4&&!me.car);$('tM').hidden=!!me.car;if(me.car)$('emw').hidden=true;const c=!!me.car;['tG','tB','tH','tR'].forEach(i=>$(i).hidden=!c);['tF','tJ','tS','tW'].forEach(i=>$(i).hidden=c);}
-{const vp=$('voice');vp.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();if(isTouch){if(talking)stopTalk();else startTalk();}else startTalk();});
-  const vu=e=>{if(!isTouch)stopTalk();};vp.addEventListener('pointerup',vu);vp.addEventListener('pointerleave',vu);vp.addEventListener('pointercancel',vu);}
+{const vp=$('voice');vp.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();if(talking)stopTalk();else startTalk();});}
 /* menu / pause */
 function setPause(p){
   if(S.state!=='play')return;S.paused=p;$('pause').hidden=!p;
@@ -4344,6 +4380,15 @@ $('go').onclick=()=>{
   toast('Xush kelibsiz, '+myName+'!');setTimeout(()=>{try{if(!isTouch&&!ptr.noLock){const r=canvasEl.requestPointerLock();if(r&&r.catch)r.catch(()=>{ptr.noLock=true;});}}catch(e){ptr.noLock=true;}},50);
 };
 $('bFS').onclick=()=>goFS();
+const IOS_PHONE=/iPhone|iPod/.test(navigator.userAgent),STANDALONE=(window.navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches);
+let fsTry=0;
+if(isTouch){
+  const again=()=>{if(STANDALONE||IOS_PHONE)return;const d=document;if(d.fullscreenElement||d.webkitFullscreenElement)return;const now=performance.now();if(now-fsTry<1500)return;fsTry=now;goFS(true);};
+  document.addEventListener('touchend',again,{passive:true,capture:true});document.addEventListener('click',again,{capture:true});
+  if(IOS_PHONE&&!STANDALONE){let shown=false;try{shown=localStorage.getItem('qsIosHint')==='1';}catch(e){}
+    if(!shown){const h=document.createElement('div');h.id='ioshint';h.innerHTML='To‘liq ekranda o‘ynash uchun: pastdagi <b>Ulashish ⬆︎</b> tugmasi → <b>“Bosh ekranga qo‘shish”</b>. Keyin o‘yinni bosh ekrandagi belgidan oching.<button>OK</button>';
+      document.body.appendChild(h);h.querySelector('button').onclick=()=>{h.remove();try{localStorage.setItem('qsIosHint','1');}catch(e){}};}}
+}
 function toMenu(){S.state='menu';$('menu').hidden=false;$('hud').hidden=true;$('touch').hidden=true;$('pause').hidden=true;if(document.pointerLockElement)document.exitPointerLock();bigMsg('');}
 addEventListener('pointerdown',()=>{AU.init();VOX.load();EngineAudio.load();},{once:true});addEventListener('keydown',()=>{AU.init();VOX.load();EngineAudio.load();},{once:true});
 
