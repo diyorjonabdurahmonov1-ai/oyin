@@ -1340,8 +1340,14 @@ function lampLights(o,on){
   const g=window.__lampGlow&&window.__lampGlow.geometry.attributes.position;if(g){g.setY(o.gi,on?7.3:-80);g.needsUpdate=true;}
   const pp=window.__pool&&window.__pool.geometry.attributes.position;if(pp){for(let k=0;k<4;k++)pp.setY(o.pi+k,on?.07:-80);pp.needsUpdate=true;}
 }
+let vandalT=[];
 function knockDyn(o,vx,vz,local){
-  if(o.st)return;const K=DYN_KIND[o.k],sp=Math.hypot(vx,vz)||1;
+  if(o.st)return;
+  if(local&&me.car&&dist2(o.x,o.z,me.car.x,me.car.z)<64&&S.state==='play'){const now=S.t;vandalT=vandalT.filter(t=>now-t<25);vandalT.push(now);
+    if(vandalT.length>=2&&me.wanted===0){vandalT=[];setTimeout(()=>{crime(1,'Davlat mulkini buzish');
+      let P=null,pd=1e9;for(const q of GAI.posts){const d=Math.hypot(q.ix-me.x,q.iz-me.z);if(q.ped&&!q.ped.dead&&d<pd){pd=d;P=q;}}
+      if(P&&pd<260){voxSay('gai_vandal',P.ped.x,P.ped.y+1.6,P.ped.z,{mega:true,far:160});if(P.car&&!P.car.dead){const c=P.car;c.gai=false;c.driver='ai';c.ai={d:AXES[0],next:null,speed:24,node:-1,route:null,rt:0,reverse:0};c.siren=true;}P.ped.gai=false;P.car=null;P.ped=null;P.cdT=120;}
+      toast('🚓 Stolbalarni buzdingiz — GAI sizni ushlamoqchi!');},300);}}const K=DYN_KIND[o.k],sp=Math.hypot(vx,vz)||1;
   o.st=1;o.t=0;o.ox=o.oy=o.oz=0;o.th=0;DYN.moving++;
   if(o.col){o.col.x0=o.col.x1=o.col.z0=o.col.z1=1e7;}
   const fx=vx/sp,fz=vz/sp;o.ax=fz;o.az=-fx; /* topple axis: horizontal, perpendicular to the push */
@@ -3010,7 +3016,11 @@ function updPed(p,dt,dpl){
   else if(p.kind==='cop'){
     const dx=me.x-p.x,dz=me.z-p.z,d=Math.sqrt(dx*dx+dz*dz);p.rot=dampAng(p.rot,Math.atan2(dx,dz),8,dt);
     aim=d<40;
-    if(me.wanted>0&&!me.dead){
+    if(me.wanted>0&&!me.dead&&me.soft){
+      if(d>1.1){spd=me.car?5.2:(me.spd>4.2?6.25:(me.spd>1?4.6:3.4));p.x+=Math.sin(p.rot)*spd*dt;p.z+=Math.cos(p.rot)*spd*dt;}
+      aim=false;p.vT=(p.vT===undefined?rnd(.5,2):p.vT)-dt;if(p.vT<=0&&d<30){p.vT=rnd(6,10);voxSay('gai_chase',p.x,p.y+1.6,p.z,{key:p,open:true});}
+    }
+    else if(me.wanted>0&&!me.dead){
       // Give an on-foot player room to flee: officers maintain a visible perimeter instead of body-blocking at arm's length.
       if(!me.car&&me.spd>1.5&&d>15){spd=me.spd>4.8?5.1:4.35;p.x+=Math.sin(p.rot)*spd*dt;p.z+=Math.cos(p.rot)*spd*dt;}
       else if(!me.car&&me.spd>1.5&&d<10){spd=-3.8;p.x-=Math.sin(p.rot)*3.8*dt;p.z-=Math.cos(p.rot)*3.8*dt;}
@@ -3265,8 +3275,10 @@ function hurtMe(d,src){
   me.hp-=d;flashDmg(clamp(d/30,.15,.6));
   if(me.hp<=0)playerDie();
 }
+const SOFT_WHY=['GAIdan qochish','Davlat mulkini buzish','O‘g‘irlangan mashina'];
 function crime(level,why){
   if(me.interior&&level<2)return;
+  if(SOFT_WHY.includes(why)){if(me.wanted===0||me.soft)me.soft=true;}else if(level>0)me.soft=false;
   if(level>me.wanted){me.wanted=Math.min(5,level);me.wT=0;toast('QIDIRUV: '+'★'.repeat(me.wanted)+' ('+why+')');
     const w=String(why).toLowerCase();voxSay(w.includes('o‘g‘ir')?'d_carjack':(w.includes('tal')?'d_rob':'d_shoot'),0,0,0,{radio:true,gcd:'disp',gcdT:6});}
   else if(level>0)me.wT=0;
@@ -3283,13 +3295,29 @@ function busted(){
   me.own=[1,1,0,0,1];me.res[2]=me.res[3]=0;me.mag[2]=me.mag[3]=0;if(me.wi>1)me.wi=1;
   setTimeout(()=>respawn('police'),3200);
 }
+function softArrest(p,fromCar){
+  if(me.dead)return;if(fromCar&&me.car)exitCar();
+  me.dead=true;me.arrested=true;me.emote=null;const lost=Math.min(me.money,150+me.wanted*50);me.money-=lost;
+  bigMsg('XIBSGA OLINDINGIZ','blue','Jarima −$'+lost);shake=Math.max(shake,.35);flashDmg(.25);
+  if(p){p.x=me.x+Math.sin(me.h+1.6)*.8;p.z=me.z+Math.cos(me.h+1.6)*.8;p.rot=Math.atan2(me.x-p.x,me.z-p.z);voxSay('gai_catch',p.x,p.y+1.6,p.z,{open:true,far:40});}
+  setTimeout(()=>{if(p&&!p.dead)voxSay('gai_catch',p.x,p.y+1.6,p.z,{open:true,far:40});},2600);
+  if(netOn)netEmit('feed',{t:myName+' GAI tomonidan xibsga olindi 🚓'});
+  setTimeout(()=>{me.arrested=false;respawn('police');},5200);
+}
+function updSoftChase(dt){
+  if(!me.soft||me.wanted<=0||me.dead||me.interior){if(me.wanted<=0)me.soft=false;return;}
+  let best=null,bd=1e9;for(const p of PEDS){if(p.kind!=='cop'||p.dead)continue;const d=Math.hypot(p.x-me.x,p.z-me.z);if(d<bd){bd=d;best=p;}}
+  if(!best)return;
+  if(me.car){if(bd<3.8&&me.car.spd<2.5)softArrest(best,true);}
+  else if(bd<1.7&&me.spd<6)softArrest(best,false);
+}
 function respawn(where){
   fadeTo(1,()=>{
     const s=SPECIALS.find(q=>q.k===where);
     if(me.interior)leaveShop(true);
     me.x=s.out.x+(s.face<0?-1:1)*1.5;me.z=s.out.z+3;me.y=hAt(me.x,me.z);me.hp=100;me.armor=0;me.wanted=0;me.wT=0;killHeli();me.dead=false;me.bust=0;me.vy=0;me.h=s.face<0?-Math.PI/2:Math.PI/2;me.yaw=me.h;
     if(me.res[1]+me.mag[1]<24){me.mag[1]=12;me.res[1]=24;}
-    for(let i=PEDS.length-1;i>=0;i--)if(PEDS[i].kind==='cop'){scene.remove(PEDS[i].h.g);PEDS.splice(i,1);}
+    for(let i=PEDS.length-1;i>=0;i--)if(PEDS[i].kind==='cop'&&!PEDS[i].gai){scene.remove(PEDS[i].h.g);PEDS.splice(i,1);}me.soft=false;
     for(const c of CARS)if(c.kind==='cop'&&c.siren){c.siren=false;}
     bigMsg('');fadeTo(0);
   });
@@ -4204,7 +4232,7 @@ const VOXF={
   clerk_hi:['clerk_hi_1','clerk_hi_2'],clerk_buy:['clerk_buy_1'],clerk_rob:['clerk_rob_1'],clerk_thanks:['clerk_thanks_1'],
   laugh:['laugh_1','laugh_2','laugh_3','laugh_4','laugh_5','laugh_6'],laugh_m:['laugh_1','laugh_3','laugh_4','laugh_6'],laugh_f:['laugh_2','laugh_5'],
   react_tag:['tag_1','tag_2','tag_3'],react_stunt:['rstunt_1','rstunt_2','rstunt_3'],stunt_ann:['stunt_ann_1','stunt_ann_2'],
-  coin:['coin_1','coin_2'],coin_all:['coin_all'],dance:['dance_1','dance_2'],taunt_m:['taunt_m'],taunt_f:['taunt_f'],hello_m:['hello_m'],hello_f:['hello_f'],sad_m:['sad_m'],sad_f:['sad_f'],cheer_m:['rstunt_2'],cheer_f:['rstunt_3'],ad:['ad_1','ad_2','ad_3','ad_4','ad_5'],ad_samsa:['ad_1'],gai_stop:['gai_stop_1','gai_stop_2'],taxi_hello:['taxi_hello_1','taxi_hello_2'],taxi_hello_f:['taxi_hello_f'],taxi_fast:['taxi_fast_1','taxi_fast_2'],taxi_crash:['taxi_crash_1'],taxi_pay:['taxi_pay_1','taxi_pay_2'],taxi_pay_f:['taxi_pay_f'],taxi_late:['taxi_late_1'],taxi_hurry:['taxi_hurry_1'],gai_docs:['gai_docs_1','gai_docs_2'],gai_red:['gai_red_1','gai_red_2'],gai_speed:['gai_speed_1','gai_speed_2'],gai_fine:['gai_fine_1','gai_fine_2'],gai_ok:['gai_ok_1','gai_ok_2'],gai_warn:['gai_warn_1','gai_warn_2'],gai_nosorry:['gai_nosorry_1'],gai_stolen:['gai_stolen_1','gai_stolen_2'],gai_flee:['gai_flee_1','gai_flee_2'],gai_radar:['gai_radar_1'],ad_non:['ad_2'],ad_radio:['ad_3','ad_4'],ad_auto:['ad_5']
+  coin:['coin_1','coin_2'],coin_all:['coin_all'],dance:['dance_1','dance_2'],taunt_m:['taunt_m'],taunt_f:['taunt_f'],hello_m:['hello_m'],hello_f:['hello_f'],sad_m:['sad_m'],sad_f:['sad_f'],cheer_m:['rstunt_2'],cheer_f:['rstunt_3'],ad:['ad_1','ad_2','ad_3','ad_4','ad_5'],ad_samsa:['ad_1'],gai_stop:['gai_stop_1','gai_stop_2'],gai_catch:['gai_catch_1','gai_catch_2','gai_catch_3','gai_catch_4','gai_catch_5'],gai_chase:['gai_chase_1','gai_chase_2','gai_chase_3'],gai_vandal:['gai_vandal_1','gai_vandal_2'],taxi_hello:['taxi_hello_1','taxi_hello_2'],taxi_hello_f:['taxi_hello_f'],taxi_fast:['taxi_fast_1','taxi_fast_2'],taxi_crash:['taxi_crash_1'],taxi_pay:['taxi_pay_1','taxi_pay_2'],taxi_pay_f:['taxi_pay_f'],taxi_late:['taxi_late_1'],taxi_hurry:['taxi_hurry_1'],gai_docs:['gai_docs_1','gai_docs_2'],gai_red:['gai_red_1','gai_red_2'],gai_speed:['gai_speed_1','gai_speed_2'],gai_fine:['gai_fine_1','gai_fine_2'],gai_ok:['gai_ok_1','gai_ok_2'],gai_warn:['gai_warn_1','gai_warn_2'],gai_nosorry:['gai_nosorry_1'],gai_stolen:['gai_stolen_1','gai_stolen_2'],gai_flee:['gai_flee_1','gai_flee_2'],gai_radar:['gai_radar_1'],ad_non:['ad_2'],ad_radio:['ad_3','ad_4'],ad_auto:['ad_5']
 };
 const VOXTXT={cop_chase_1:'To‘xta! Politsiya! Qo‘lingni ko‘tar!',cop_chase_2:'Mashinani to‘xtat! Hoziroq to‘xtat!',cop_chase_3:'Qurolni tashla! Yerga yot!',cop_chase_4:'Qochib qutula olmaysan! To‘xta!',cop_chase_5:'Hammasi tugadi, taslim bo‘l!',cop_chase_6:'Otish! Gumondor qurollangan!',cop_arrest_1:'Sen hibsga olinding. Qo‘llaringni orqaga qil.',cop_arrest_2:'Jim tur! Qimirlama, aks holda otaman.',
   dispatch_carjack:'Barcha postlarga: mashina o‘g‘irlash holati, gumondor xavfli.',dispatch_shoot:'Diqqat, barcha birliklar: qurolli hujum xabar qilindi.',dispatch_rob:'Talonchilik! Barcha mavjud mashinalar voqea joyiga yetib borsin.',dispatch_seen:'Gumondor ko‘rindi, ta‘qibni davom ettiring.',dispatch_lost:'Gumondor izdan chiqdi. Qidiruv bekor qilindi.',ad_1:'Eng mazali issiq samsa faqat bizda! Bitta yesangiz, yana bitta xohlaysiz!',ad_3:'Shahar xabarlari: oldinda tirbandlik. Yoki umuman uyga bormang, baribir yetib bo‘lmaydi.',joke_1:'Bir kishi shifokorga boribdi: «Doktor, xotirjamlikni yo‘qotdim!» Shifokor: «Qachon?» Odam: «Esimda yo‘q!»',joke_3:'O‘g‘li otasiga aytibdi: «Dada, men imtihondan a‘lo oldim!» Otasi: «Qayerda?» O‘g‘il: «Yo‘q, a‘lo olib qo‘yishdi, baho olmadim!»',ad_2:'Yangi, tandirdan uzilgan nonlar! Issiq-issiq, faqat bizda, shoshiling!',ad_4:'Qirol Shahar radiosi! Eng yaxshi qo‘shiqlar, to‘xtovsiz, kechayu kunduz!',ad_5:'Yangi avtosalon ochildi! Eng zamonaviy mashinalar, eng qulay narxlarda!',joke_2:'Do‘stim yangi mashina oldi: qancha yuradi? Kreditini to‘laguncha yuradi!'};
@@ -4432,7 +4460,7 @@ function gaiFinish(cool){const st=GAI.stop;if(!st)return;if(st.P.ped){st.P.ped.l
 function gaiFlee(){
   const st=GAI.stop;if(!st)return;const P=st.P;gaiClose();
   if(P.ped)gaiSay('gai_flee',P.ped,{mega:true,vol:1.2});
-  crime(Math.max(2,me.wanted),'GAIdan qochish');
+  crime(Math.max(1,me.wanted),'GAIdan qochish');
   /* the inspector jumps in his car and gives chase */
   if(P.car&&!P.car.dead){const c=P.car;c.gai=false;c.driver='ai';c.ai={d:AXES[0],next:null,speed:24,node:-1,route:null,rt:0,reverse:0};c.siren=true;}
   if(P.ped){P.ped.gai=false;P.ped.gone=true;}
@@ -4446,7 +4474,7 @@ function gaiAnswer(a){
   const say=(cat,txt,delay)=>setTimeout(()=>{if(GAI.stop===st||!GAI.stop){gaiSay(cat,p,{open:true});if(txt)$('gait').textContent=txt;}},delay||0);
   if(a==='docs'){
     if(c&&c.stolen){say('gai_stolen','“Bu mashina qidiruvda! Mashinadan tushing!” — mashina o‘g‘irlangan ekan.');st.phase='done';
-      setTimeout(()=>{if(p){p.gai=false;}crime(Math.max(2,me.wanted),'O‘g‘irlangan mashina');gaiClose();P.car&&(P.car.gai=false);P.car=null;P.ped=null;P.cdT=120;GAI.stop=null;GAI.cd=30;},2600);return;}
+      setTimeout(()=>{if(p){p.gai=false;}crime(Math.max(1,me.wanted),'O‘g‘irlangan mashina');gaiClose();P.car&&(P.car.gai=false);P.car=null;P.ped=null;P.cdT=120;GAI.stop=null;GAI.cd=30;},2600);return;}
     if(fine){say(st.reason==='red'?'gai_red':'gai_speed',st.reason==='red'?'“Siz qizil chiroqqa o‘tdingiz.”':'“Tezlikni oshirdingiz: '+st.kmh+' km/soat.”');
       say('gai_fine','Jarima: $'+fine+'. “Keyingi safar ehtiyot bo‘ling.”',3400);setTimeout(()=>{me.money=Math.max(0,me.money-fine);AU.cash&&AU.cash();},3400);st.phase='done';setTimeout(()=>gaiFinish(70),3600);}
     else{say('gai_ok','“Hujjatlaringiz joyida. Yo‘lingiz ochiq, oq yo‘l!”');st.phase='done';me.money+=0;setTimeout(()=>gaiFinish(90),900);}
@@ -4791,7 +4819,7 @@ function frame(now){
     sun.target.position.set(Math.round(camera.position.x),0,Math.round(camera.position.z));
     const sd=skyU.sunDir.value;sun.position.copy(sun.target.position).addScaledVector(sd,160);moonL.position.copy(sun.target.position).addScaledVector(sd,-160);moonL.target.position.copy(sun.target.position);moonL.target.updateMatrixWorld();
     hudAcc+=dt;if(play&&hudAcc>=.033){updHUD(hudAcc);hudAcc=0;}
-    flushPaint(dt);VOX.listen();updObjMark();updDyn(dt);updMusic();updOutsideRadio();if(play&&S.state==='play'&&!S.paused){updGAI(dt);updTaxi(dt);}updStreetProps(dt);updFps(dt);if(play)AU.life&&AU.life(dt);if(play){updCoins(dt);updFun(dt);}
+    flushPaint(dt);VOX.listen();updObjMark();updDyn(dt);updMusic();updOutsideRadio();if(play&&S.state==='play'&&!S.paused){updGAI(dt);updTaxi(dt);updSoftChase(dt);}updStreetProps(dt);updFps(dt);if(play)AU.life&&AU.life(dt);if(play){updCoins(dt);updFun(dt);}
     AU.update(dt,!!me.car,me.car?(EngineAudio.ready&&EngineAudio.playerRpm?EngineAudio.playerRpm:900+((me.car.spd/me.car.T.vmax*5.5)%1)*.75*5600+.25*5600):900,me.car?inputs().thr:0,me.car&&me.car.slip>.2&&me.car.spd>9?me.car.slip*2:0,(()=>{let m=1e9;if(me.wanted>0)for(const c of CARS)if(c.kind==='cop'&&c.siren&&!c.dead){const d=Math.hypot(c.x-me.x,c.z-me.z);if(d<m)m=d;}m=Math.min(m,ghostCopDist());return m<1e9?clamp(1-m/160,0,1):0;})(),true);
     EngineAudio.update(dt);updHeadlights();
   }
@@ -4858,7 +4886,7 @@ async function loadFreeRealAssets(){
   return REAL_ASSETS;
 }
 
-window.__game={TAXI,taxiToggle,AD_SPOTS,GAI,gaiAnswer,MUSIC,DYN,jackRemote,computePrompt,startTalk,stopTalk,isTalking:()=>talking,makeRealHuman,buildRealCarModel,realAssets:REAL_ASSETS,renderer,updPed,copCar,carVisual,scare,damagePed,makePed,voiceCats:Object.keys(VOXF),trafficTarget,pedTarget:SMOKE_TEST_MODE?8:76,productionTrafficTarget:42,productionParkedTarget:68,productionPedTarget:76,playEmote,COINS,RAMPS,rampH,stepCar:null,VOX,EngineAudio,gRecs,openPaint,AU,dotMesh,COL,rayWall,selectWeapon,doTag,gcount:()=>gN,S,me,CARS,PEDS,SPECIALS,K,ptr,startRace:null,enterShop,leaveShop,enterCar,exitCar,crime,hurtMe,act,REMOTE,syncPeers,rayWorld,spawnCopsAt,NIGHT,openShop,startRob,fireWeapon,cam,OBJS};
+window.__game={softArrest,TAXI,taxiToggle,AD_SPOTS,GAI,gaiAnswer,MUSIC,DYN,jackRemote,computePrompt,startTalk,stopTalk,isTalking:()=>talking,makeRealHuman,buildRealCarModel,realAssets:REAL_ASSETS,renderer,updPed,copCar,carVisual,scare,damagePed,makePed,voiceCats:Object.keys(VOXF),trafficTarget,pedTarget:SMOKE_TEST_MODE?8:76,productionTrafficTarget:42,productionParkedTarget:68,productionPedTarget:76,playEmote,COINS,RAMPS,rampH,stepCar:null,VOX,EngineAudio,gRecs,openPaint,AU,dotMesh,COL,rayWall,selectWeapon,doTag,gcount:()=>gN,S,me,CARS,PEDS,SPECIALS,K,ptr,startRace:null,enterShop,leaveShop,enterCar,exitCar,crime,hurtMe,act,REMOTE,syncPeers,rayWorld,spawnCopsAt,NIGHT,openShop,startRob,fireWeapon,cam,OBJS};
 window.__realAssetsPromise=loadFreeRealAssets().catch(error=>{
   REAL_ASSETS.error=String(error&&error.message||error);REAL_ASSETS.loading=false;
   window.__realAssetError=REAL_ASSETS.error;console.error('Free GLB asset load failed:',error);
