@@ -92,9 +92,10 @@ if [ -n "$CCT" ]; then
     cp "$HOSTCF" "$HOSTCF.bak.qirol"
     awk 'BEGIN{skip=0} /^# qirolgraf begin/{skip=1} !skip{print} /^# qirolgraf end/{skip=0}' "$HOSTCF.bak.qirol" > /tmp/qirol.cf
     printf '\n# qirolgraf begin (Qirol Shahar graffiti server)\n%s {\n\treverse_proxy %s:%s\n}\n# qirolgraf end\n' "$DOMAIN" "$BIND" "$PORT" >> /tmp/qirol.cf
-    # write in place (keeps the file the container has mounted), then reload: an invalid config is refused and the old one keeps running
+    # write in place, then feed the file to the container's Caddy over stdin (a deploy that replaced the file
+    # leaves the container looking at the old copy); an invalid config is refused and the old one keeps running
     cat /tmp/qirol.cf > "$HOSTCF"; rm -f /tmp/qirol.cf
-    if docker exec "$CCT" caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile; then
+    if docker exec -i "$CCT" caddy reload --config /dev/stdin --adapter caddyfile < "$HOSTCF"; then
       echo "Caddy ($CCT): https://$DOMAIN -> $BIND:$PORT (your other sites are unchanged)"
     else
       cat "$HOSTCF.bak.qirol" > "$HOSTCF"
