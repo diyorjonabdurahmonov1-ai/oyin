@@ -22,6 +22,7 @@ TAG_PER = 40
 GQ = 0.028           # one dot per 2.8 cm spot (re-spraying repaints it)
 LOG_MAX = 40000      # recent changes kept for /changes
 RATE_DOTS = 6000     # per IP per minute
+TOTAL_DOTS = int(os.environ.get('TOTAL_DOTS', '700000'))  # whole city; keeps memory well under the service limit
 RATE_TAGS = 30
 BOOT = random.randint(1, 1 << 30)
 
@@ -33,6 +34,7 @@ tags_dirty = False
 log = []             # (seq, kind, payload)
 seq = 0
 rate = {}            # ip -> [window_start, dots, tags]
+total = 0
 
 
 def ok_pos(x, y, z):
@@ -59,8 +61,9 @@ def load():
             c = {'dots': {}, 'order': [], 'dirty': False}
             for r in o:
                 sk = spot_key(r)
-                c['dots'][sk] = r
-                c['order'].append(sk)
+                if sk not in c['dots']:
+                    c['order'].append(sk)
+                c['dots'][sk] = tuple(r)
             cells[k] = c
 
 
@@ -105,7 +108,19 @@ def push_log(kind, payload):
         del log[:LOG_MAX // 4]
 
 
+def evict():
+    """city full: drop the oldest dot of the most crowded cell (busy spots give way, quiet ones are kept)"""
+    global total
+    c = max(cells.values(), key=lambda c: len(c['order']))
+    old = c['order'].pop(0)
+    c['dots'].pop(old, None)
+    c['dirty'] = True
+    total -= 1
+
+
 def add_dot(r):
+    global total
+    r = tuple(r)
     k = cell_key(r[0] / 100, r[2] / 100)
     c = cells.get(k)
     if c is None:
@@ -118,9 +133,13 @@ def add_dot(r):
     else:
         c['dots'][sk] = r
         c['order'].append(sk)
+        total += 1
         if len(c['order']) > CELL_DOTS:
             old = c['order'].pop(0)
             c['dots'].pop(old, None)
+            total -= 1
+        while total > TOTAL_DOTS:
+            evict()
     c['dirty'] = True
     return True
 
@@ -172,7 +191,7 @@ class H(BaseHTTPRequestHandler):
         u = urlparse(self.path)
         q = parse_qs(u.query)
         if u.path == '/health':
-            return self.send_json({'ok': True, 'cells': len(cells), 'seq': seq})
+            return self.send_json({'ok': True, 'cells': len(cells), 'dots': total, 'seq': seq})
         if u.path == '/cell':
             try:
                 i, j = int(q['i'][0]), int(q['j'][0])
@@ -273,6 +292,7 @@ class H(BaseHTTPRequestHandler):
 
 if __name__ == '__main__':
     load()
+    total = sum(len(c['order']) for c in cells.values())
     threading.Thread(target=saver, daemon=True).start()
     print('qirolgraf on %s:%d, %d cells' % (HOST, PORT, len(cells)), flush=True)
     srv = ThreadingHTTPServer((HOST, PORT), H)
