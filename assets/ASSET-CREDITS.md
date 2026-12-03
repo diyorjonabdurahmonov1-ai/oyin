@@ -44,4 +44,4 @@ Qirol Shahar uses the following genuine, downloadable 3D assets. The models are 
 
 ## GAI voice lines
 
-- `vox/gai_*.mp3`: generated with VoiceLab (voicelab.uz) Uzbek text-to-speech, voices "Akmal" and "Azizbek", model lison-v2, using the game owner's account.
+- `vox/gai_*.mp3`, `vox/taxi_*.mp3`: generated with VoiceLab (voicelab.uz) Uzbek text-to-speech, voices "Akmal", "Azizbek" and "Dilzoda", model lison-v2, using the game owner's account.
