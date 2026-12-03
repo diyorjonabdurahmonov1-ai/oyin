@@ -41,3 +41,7 @@ Qirol Shahar uses the following genuine, downloadable 3D assets. The models are 
 
 ## Footstep sounds (assets/sfx)
 - "Different steps on wood, stone, leaves, gravel and mud" by Kevin Dahl ([kdd]) on OpenGameArt (https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud). License: CC0. Trimmed, normalised and converted to mono MP3.
+
+## GAI voice lines
+
+- `vox/gai_*.mp3`: generated with VoiceLab (voicelab.uz) Uzbek text-to-speech, voices "Akmal" and "Azizbek", model lison-v2, using the game owner's account.
