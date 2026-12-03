@@ -125,60 +125,87 @@ function makeRoom(PeerCtor,roomName){
 
   /* ---------- ma'lumot kanallari ---------- */
   function onData(id,d){
-    if(!d||typeof d!=='object')return;
+    lastHeard.set(id,Date.now());
+    if(!d||typeof d!=='object'||d.t==='ping')return;
     if(d.t==='hi'||d.t==='p'){info.set(id,(d.p&&typeof d.p==='object')?d.p:{});fire();}
     else if(d.t==='e'&&typeof d.topic==='string'){(lis[d.topic]||[]).forEach(f=>{try{f({topic:d.topic,data:d.data,peer:id,isMe:false,sameTab:false,kind:'viewer',guest:false,by:null});}catch(e){}});}
-    else if(d.t==='full'){if(!st.isHost)nextRoom();}
     else if(d.t==='list'&&Array.isArray(d.ids)){d.ids.slice(0,30).forEach(x=>{if(typeof x==='string'&&x!==st.id&&!conns.has(x)&&!initiated.has(x))connectTo(x);});}
   }
   function drop(id){
     const had=conns.delete(id)||info.delete(id);initiated.delete(id);info.delete(id);voice.dropCall(id);if(had)fire();
   }
+  /* The room's "door" (lobby) is a separate light peer with a fixed id that ANY member can hold. It only hands
+     newcomers the list of members (or says "full"); the game itself runs over a full mesh between members.
+     If the holder leaves, another member takes the door over, and members re-ask it now and then, so the room
+     never splits into groups that can't see each other. */
+  let lobby=null,lobbyTry=0,heal=null;
   function nextRoom(){
     for(const id of [...conns.keys()]){try{conns.get(id).close();}catch(e){}drop(id);}
-    try{st.peer&&st.peer.destroy();}catch(e){}
+    try{st.peer&&st.peer.destroy();}catch(e){}try{lobby&&lobby.destroy();}catch(e){}lobby=null;
     st.peer=null;st.id=null;st.isHost=false;shard++;st.room=roomOf(shard);hostId='qirolshahar-v1-'+st.room+'-host';
     if(st.onRoom)try{st.onRoom(st.room);}catch(e){}
-    setTimeout(bootHost,300);
+    setTimeout(boot,300);
   }
   function setupConn(c){
     c.on('open',()=>{
-      /* the host keeps the head count: refuse newcomers once the room has ROOM_CAP players */
-      if(st.isHost&&!initiated.has(c.peer)&&conns.size>=ROOM_CAP-1){try{c.send({t:'full'});}catch(e){}setTimeout(()=>{try{c.close();}catch(e){}},400);return;}
       conns.set(c.peer,c);
-      try{c.send({t:'hi',p:mine});if(st.isHost)c.send({t:'list',ids:[...conns.keys()].filter(x=>x!==c.peer)});}catch(e){}
+      try{c.send({t:'hi',p:mine});}catch(e){}
       voice.maybeCall(c.peer);
     });
     c.on('data',d=>onData(c.peer,d));
-    c.on('close',()=>drop(c.peer));c.on('error',()=>drop(c.peer));
+    /* two links to the same player can exist for a moment (both sides dialled); closing the spare must not drop the player */
+    const gone=()=>{if(!conns.has(c.peer)||conns.get(c.peer)===c)drop(c.peer);};c.on('close',gone);c.on('error',gone);
   }
   function connectTo(id){
-    if(!st.peer)return;initiated.add(id);
+    if(!st.peer||id===hostId||conns.has(id))return;initiated.add(id);
     try{setupConn(st.peer.connect(id,{serialization:'json'}));}catch(e){initiated.delete(id);}
   }
+  const netErr=t=>t==='network'||t==='server-error'||t==='socket-error'||t==='socket-closed';
+  /* heartbeat: a player whose page vanished without saying goodbye is dropped after 15 s of silence */
+  const lastHeard=new Map();
+  setInterval(()=>{sendAll({t:'ping'});const now=Date.now();for(const id of [...conns.keys()]){const h=lastHeard.get(id)||now;if(!lastHeard.has(id))lastHeard.set(id,now);if(now-h>15000){try{conns.get(id).close();}catch(e){}drop(id);lastHeard.delete(id);}}},3000);
   function wire(p){
     p.on('connection',c=>setupConn(c));
     p.on('call',call=>voice.answer(call));
     p.on('disconnected',()=>{try{p.reconnect();}catch(e){}});
   }
-  const netErr=t=>t==='network'||t==='server-error'||t==='socket-error'||t==='socket-closed';
-  function bootClient(){
+  /* ask the door for the member list */
+  function askLobby(){
+    if(!st.peer||!st.id||lobby)return;
+    let c;try{c=st.peer.connect(hostId,{serialization:'json'});}catch(e){return;}
+    c.on('data',d=>{if(d&&d.t==='full'){if(!conns.size)nextRoom();}else if(d&&d.t==='list'&&Array.isArray(d.ids))d.ids.slice(0,30).forEach(x=>{if(typeof x==='string'&&x!==st.id&&!conns.has(x)&&!initiated.has(x))connectTo(x);});try{c.close();}catch(e){}});
+    c.on('error',()=>{});
+  }
+  /* try to hold the door ourselves (works only when nobody holds it) */
+  function claimLobby(){
+    if(lobby||!st.id)return;const now=Date.now();if(now-lobbyTry<2500)return;lobbyTry=now;
+    const p=new PeerCtor(hostId);
+    p.on('open',()=>{lobby=p;st.isHost=true;
+      p.on('connection',c=>{c.on('open',()=>{const ids=[st.id,...conns.keys()];
+        try{c.send(ids.length>=ROOM_CAP&&!conns.has(c.peer)?{t:'full'}:{t:'list',ids:ids.filter(x=>x!==c.peer)});}catch(e){}
+        setTimeout(()=>{try{c.close();}catch(e){}},1500);});});
+      p.on('disconnected',()=>{try{p.reconnect();}catch(e){}});
+      p.on('close',()=>{if(lobby===p){lobby=null;st.isHost=false;}});
+    });
+    p.on('error',e=>{if(lobby!==p){try{p.destroy();}catch(x){}
+      /* somebody else holds the door: ask them for the list */
+      if(e&&e.type==='unavailable-id')setTimeout(askLobby,200);}
+      else if(e&&netErr(e.type)){try{p.destroy();}catch(x){}lobby=null;st.isHost=false;}});
+  }
+  function boot(){
     const p=new PeerCtor();st.peer=p;
-    p.on('open',id=>{st.id=id;st.isHost=false;wire(p);connectTo(hostId);setConn(true);fire();});
+    p.on('open',id=>{st.id=id;st.isHost=false;wire(p);setConn(true);fire();askLobby();
+      /* nobody answers at the door within a moment: we are first here (or the holder left), take it */
+      setTimeout(()=>{if(!conns.size)claimLobby();},2500);});
     p.on('error',e=>{
-      if(e&&e.type==='peer-unavailable'){try{p.destroy();}catch(x){}st.id=null;setTimeout(bootHost,600);}
+      if(e&&e.type==='peer-unavailable'){if(String(e.message||'').indexOf(hostId)>=0)claimLobby();}
       else if(e&&netErr(e.type))setConn(false);
     });
   }
-  function bootHost(){
-    const p=new PeerCtor(hostId);st.peer=p;
-    p.on('open',id=>{st.id=id;st.isHost=true;wire(p);setConn(true);fire();});
-    p.on('error',e=>{
-      if(e&&e.type==='unavailable-id'&&!st.id){try{p.destroy();}catch(x){}bootClient();}
-      else if(e&&netErr(e.type))setConn(false);
-    });
-  }
-  bootHost();
+  /* every few seconds: if the door is free take it; otherwise ask it for members we might be missing */
+  heal=setInterval(()=>{if(!st.peer||!st.id||document.hidden)return;if(lobby)return;
+    if(Math.random()<.5)claimLobby();else askLobby();},7000+Math.random()*3000);
+  boot();
   /* tablets and phones block audio until the player touches the screen: retry playback on every touch/key */
   for(const ev of ['pointerdown','touchend','keydown'])document.addEventListener(ev,()=>voice.unblock(),{passive:true,capture:true});
 
@@ -693,7 +720,6 @@ button{cursor:pointer}
     <div id="joyz"></div>
     <div id="joy"><i></i></div>
     <button class="tb sm" id="tP" data-k="pause" aria-label="Pauza">❚❚</button>
-    <button class="tb sm" id="tK" data-k="chat" aria-label="Yozish">💬</button>
     <div id="emw" hidden><button data-e="laugh">😂<small>Kulish</small></button><button data-e="cheer">🙌<small>Xursand</small></button><button data-e="dance">💃<small>Raqs</small></button><button data-e="taunt">👉<small>Masxara</small></button><button data-e="hello">👋<small>Salom</small></button><button data-e="sad">😢<small>Xafa</small></button></div>
     <button class="tb" id="tF" data-k="fire">OT</button>
     <button class="tb" id="tJ" data-k="jump">SAKRA</button>
