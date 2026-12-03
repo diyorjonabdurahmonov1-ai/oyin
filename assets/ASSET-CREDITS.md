@@ -38,3 +38,6 @@ Qirol Shahar uses the following genuine, downloadable 3D assets. The models are 
 - Sky panorama for reflections: Poly Haven "Kloofendal 48d Partly Cloudy (Pure Sky)" (https://polyhaven.com). License: CC0.
 - Leaves (LeafSet024) and bark (Bark007): ambientCG, CC0. Leaf-cluster atlas composed from it.
 - Street props (assets/props): Poly Haven models painted_wooden_bench, metal_trash_can, fire_hydrant, planter_box_01, utility_box_01, exterior_aircon_unit — CC0, simplified for real-time use.
+
+## Footstep sounds (assets/sfx)
+- "Different steps on wood, stone, leaves, gravel and mud" by Kevin Dahl ([kdd]) on OpenGameArt (https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud). License: CC0. Trimmed, normalised and converted to mono MP3.

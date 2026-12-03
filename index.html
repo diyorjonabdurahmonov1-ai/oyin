@@ -2496,12 +2496,24 @@ const AU={ctx:null,on:false,station:0,
   /* footsteps synced to walking speed, birds in daylight */
   life(dt){
     const c=this.ctx;if(!c||c.state!=='running'||!S.sound||S.paused)return;
+    this.loadSteps();
+    /* player's own steps: recorded footsteps matched to stride, surface (street / park grass / shop floor), rain and landings */
     if(!me.car&&!me.dead&&me.ground&&me.spd>.6){
-      this.stepAcc+=me.spd*dt;const stride=me.spd>4.5?1.55:.78;
-      if(this.stepAcc>=stride){this.stepAcc=0;const t=c.currentTime,run=me.spd>4.5,v=(run?.2:.13)*(.85+Math.random()*.3),wet=S.rain;
-        this.nhit(t,run?.09:.075,v,wet?1400:520+Math.random()*160,'lowpass');
-        this.nhit(t+.012,.05,v*(wet?.9:.45),wet?4200:2600+Math.random()*900,'highpass');}
-    }else this.stepAcc=0;
+      this.stepAcc+=me.spd*dt;const run=me.spd>4.5,stride=run?1.5:.74;
+      if(this.stepAcc>=stride){this.stepAcc-=stride;if(this.stepAcc>stride)this.stepAcc=0;this.foot^=1;
+        this.footstep(this.surface(me.x,me.z),run,run?.62:.42,null,this.foot?-.14:.14);}
+    }else this.stepAcc=Math.min(this.stepAcc,.3);
+    if(!me.car&&!me.dead){if(me.ground&&this.wasAir&&(this.airT||0)>.25)this.footstep(this.surface(me.x,me.z),true,.85,null,0,true);
+      this.wasAir=!me.ground;this.airT=me.ground?0:(this.airT||0)+dt;}
+    /* nearby people (and other players) are heard from where they walk */
+    if(!me.interior&&(this.npcT=(this.npcT||0)-dt)<=0){this.npcT=.3;const L=[];const px=me.car?me.car.x:me.x,pz=me.car?me.car.z:me.z;
+      for(const p of PEDS){if(p.dead||!p.h||!p.h.g.visible)continue;const d=dist2(p.x,p.z,px,pz);if(d<14*14)L.push([d,p]);}
+      L.sort((a,b)=>a[0]-b[0]);this.npcNear=L.slice(0,4).map(a=>a[1]);}
+    if(this.npcNear)for(const p of this.npcNear){const v=p._v||0;if(v<.5){p._sa=0;continue;}
+      p._sa=(p._sa||Math.random())+v*dt;const run=v>4.2,st=run?1.45:.72;
+      if(p._sa>=st){p._sa-=st;this.footstep(this.surface(p.x,p.z),run,(run?.7:.5)*(me.car?.35:1),[p.x,(p.y||0)+.05,p.z]);}}
+    for(const id in REMOTE){const r=REMOTE[id];if(r.v||r.hide||!(r.sp>.6))continue;if(dist2(r.x,r.z,me.x,me.z)>18*18)continue;
+      r._sa=(r._sa||0)+r.sp*dt;const run=r.sp>4.5,st=run?1.5:.74;if(r._sa>=st){r._sa-=st;this.footstep(this.surface(r.x,r.z),run,run?.75:.55,[r.x,(r.y||0)+.05,r.z]);}}
     const day=skyU.day.value;
     if(!me.car&&!me.interior&&day>.5&&!S.rain&&(this.birdT-=dt)<=0){
       this.birdT=3+Math.random()*7;const t0=c.currentTime,pan=c.createStereoPanner?c.createStereoPanner():null;
@@ -2511,6 +2523,34 @@ const AU={ctx:null,on:false,station:0,
         o.frequency.setValueAtTime(base,t);o.frequency.exponentialRampToValueAtTime(base*(1.25+Math.random()*.4),t+.05);o.frequency.exponentialRampToValueAtTime(base*.9,t+.08);
         g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(1,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+.085);o.connect(g);g.connect(out);o.start(t);o.stop(t+.1);}
     }
+  },
+  steps:{},stepsLoading:false,
+  loadSteps(){if(this.stepsLoading||!this.ctx)return;this.stepsLoading=true;
+    for(const n of ['stone01','leaves01','leaves02','wood01','wood02','wood03','gravel','mud02'])
+      fetch('assets/sfx/step_'+n+'.mp3').then(r=>r.ok?r.arrayBuffer():Promise.reject()).then(b=>new Promise((ok,no)=>this.ctx.decodeAudioData(b,ok,no))).then(buf=>{this.steps[n]=buf;}).catch(()=>{});},
+  surface(x,z){if(me.interior)return'wood';for(const b of BLOCKS)if(b.type==='park'&&x>b.x0+1.5&&x<b.x0+70.5&&z>b.z0+1.5&&z<b.z0+70.5)return'grass';return'stone';},
+  footstep(surf,run,vol,pos,pan,land){
+    const c=this.ctx;if(!c)return;const t=c.currentTime,wet=S.rain&&surf!=='wood';
+    const pool=surf==='grass'?['leaves01','leaves02']:(surf==='wood'?['wood01','wood02','wood03']:['stone01']);
+    const avail=pool.filter(n=>this.steps[n]);
+    let out=this.master;
+    if(pos){const p=c.createPanner();p.panningModel='HRTF';p.distanceModel='inverse';p.refDistance=1.6;p.rolloffFactor=1.4;p.maxDistance=30;
+      if(p.positionX){p.positionX.value=pos[0];p.positionY.value=pos[1];p.positionZ.value=pos[2];}else p.setPosition(pos[0],pos[1],pos[2]);p.connect(this.master);out=p;
+      if(this.rev&&!me.car&&!me.interior){const sg=c.createGain();sg.gain.value=.25;p.connect(sg);sg.connect(this.rev);}}
+    else if(pan&&c.createStereoPanner){const sp=c.createStereoPanner();sp.pan.value=pan;sp.connect(this.master);out=sp;}
+    if(!avail.length){/* samples not loaded yet: short synthetic scuff */
+      this.nhit(t,run?.09:.075,vol*.3,wet?1400:560,'lowpass',out===this.master?undefined:out);return;}
+    const g=c.createGain();g.gain.value=vol*(.82+Math.random()*.3)*(land?1.25:1);
+    const fl=c.createBiquadFilter();fl.type='lowpass';
+    /* the one concrete sample gets a different heel/sole colour each time so steps never sound identical */
+    fl.frequency.value=surf==='stone'?(wet?2600:2800+Math.random()*3600):(surf==='grass'?5200:4200+Math.random()*1800);fl.Q.value=.4+Math.random()*.6;
+    fl.connect(g);g.connect(out);
+    const src=c.createBufferSource();src.buffer=this.steps[avail[Math.floor(Math.random()*avail.length)]];
+    src.playbackRate.value=(surf==='stone'?.86+Math.random()*.26:.92+Math.random()*.16)*(run?1.07:1)*(land?.88:1);
+    src.connect(fl);src.start(t);
+    if(run&&surf==='stone'){/* faster strides scuff the sole a little */const s2=c.createBufferSource();s2.buffer=src.buffer;s2.playbackRate.value=src.playbackRate.value*1.35;const g2=c.createGain();g2.gain.value=.18;s2.connect(g2);g2.connect(fl);s2.start(t+.035);}
+    if(wet){/* rain: splash on top */ if(this.steps.mud02){const m=c.createBufferSource();m.buffer=this.steps.mud02;m.playbackRate.value=1.1+Math.random()*.25;const mg_=c.createGain();mg_.gain.value=vol*.45;m.connect(mg_);mg_.connect(out);m.start(t+.01);}
+      this.nhit(t+.008,.07,vol*.18,3800+Math.random()*1500,'highpass',out===this.master?undefined:out);}
   },
   note(f,t,dur,type,vol,cut){const c=this.ctx,o=c.createOscillator(),g=c.createGain(),fl=c.createBiquadFilter();o.type=type;o.frequency.value=f;fl.type='lowpass';fl.frequency.value=cut;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.01);g.gain.exponentialRampToValueAtTime(.0005,t+dur);o.connect(fl);fl.connect(g);g.connect(this.mus);o.start(t);o.stop(t+dur+.05);},
   nhit(t,dur,vol,f,type,dest){const c=this.ctx,s=c.createBufferSource();s.buffer=this.nb;const fl=c.createBiquadFilter();fl.type=type;fl.frequency.value=f;const g=c.createGain();g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0005,t+dur);s.connect(fl);fl.connect(g);g.connect(dest||this.master);s.start(t,Math.random());s.stop(t+dur+.05);},
@@ -2782,7 +2822,7 @@ function updPed(p,dt,dpl){
     if(p._animAccum<.05)return;
     animDt=p._animAccum;p._animAccum=0;
   }
-  animHuman(p.h,spd<0?-spd:spd,animDt,aim,0,false,false);
+  p._v=spd<0?-spd:spd;animHuman(p.h,p._v,animDt,aim,0,false,false);
 }
 
 /* ====================== CARS ====================== */
