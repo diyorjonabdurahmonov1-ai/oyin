@@ -1225,7 +1225,8 @@ class MB{
 
 
 /* ====================== WORLD: COLLISION ====================== */
-const PITCH=90,NB=8,ORG=-360,RH=9,END=ORG+NB*PITCH;
+const PITCH=90,NB=12,ORG=-540,RH=9,END=ORG+NB*PITCH;
+const BOFF=2; /* the old 8x8 centre sits 2 blocks in from the edge of the bigger 12x12 city */
 const gl=i=>ORG+i*PITCH;
 const COL=[],CG=new Map(),CSZ=30;
 function addCol(x0,z0,x1,z1,h){
@@ -1467,20 +1468,20 @@ new THREE.TextureLoader().load('assets/tex/bark_c.jpg',t=>{t.encoding=THREE.sRGB
 /* ====================== WORLD: LAYOUT ====================== */
 const BLOCKS=[];
 for(let bx=0;bx<NB;bx++)for(let bz=0;bz<NB;bz++){
-  const d=Math.hypot(bx-3.5,bz-3.5);
-  const park=(bx===2&&bz===5)||(bx===5&&bz===2);
+  const d=Math.hypot(bx-(NB/2-.5),bz-(NB/2-.5));
+  const park=(bx===2+BOFF&&bz===5+BOFF)||(bx===5+BOFF&&bz===2+BOFF)||(bx===1&&bz===9)||(bx===10&&bz===2)||(bx===9&&bz===10);
   BLOCKS.push({bx,bz,x0:gl(bx)+RH,z0:gl(bz)+RH,type:park?'park':(d<1.9?'down':(d<3.3?'mid':'out'))});
 }
 const blockAt=(bx,bz)=>BLOCKS[bx*NB+bz];
 const SPECIALS=[
-  {k:'police',name:'POLITSIYA',bx:3,bz:3,la:0,lb:0,bg:'#1d3f8c',fg:'#ffffff',h:16},
-  {k:'hospital',name:'KASALXONA',bx:4,bz:3,la:1,lb:0,bg:'#b32b2b',fg:'#ffffff',h:22},
-  {k:'gun',name:'QUROL DO‘KONI',bx:3,bz:4,la:0,lb:1,bg:'#e08a1e',fg:'#1b1206',h:12,inter:true,rob:[600,1200],wl:3,pop:'Qurol do‘koni'},
-  {k:'market',name:'MARKET',bx:4,bz:4,la:1,lb:1,bg:'#2e9a46',fg:'#ffffff',h:12,inter:true,rob:[300,650],wl:2,pop:'Market'},
-  {k:'jewel',name:'ZARGARLIK',bx:3,bz:2,la:0,lb:1,bg:'#6a2aa8',fg:'#ffe9a8',h:14,inter:true,rob:[900,1700],wl:3,pop:'Zargarlik do‘koni'},
-  {k:'bank',name:'BANK',bx:4,bz:2,la:1,lb:0,bg:'#1c4a3a',fg:'#ffe9a8',h:20,inter:true,rob:[2200,4200],wl:4,pop:'Bank'},
-  {k:'cafe',name:'KAFE',bx:2,bz:3,la:1,lb:1,bg:'#8a4a22',fg:'#fff1d6',h:11,inter:true,rob:[150,320],wl:1,pop:'Kafe'},
-  {k:'spray',name:'AVTO-YUVISH',bx:2,bz:4,la:0,lb:0,bg:'#c9302c',fg:'#ffffff',h:10}
+  {k:'police',name:'POLITSIYA',bx:5,bz:5,la:0,lb:0,bg:'#1d3f8c',fg:'#ffffff',h:16},
+  {k:'hospital',name:'KASALXONA',bx:6,bz:5,la:1,lb:0,bg:'#b32b2b',fg:'#ffffff',h:22},
+  {k:'gun',name:'QUROL DO‘KONI',bx:5,bz:6,la:0,lb:1,bg:'#e08a1e',fg:'#1b1206',h:12,inter:true,rob:[600,1200],wl:3,pop:'Qurol do‘koni'},
+  {k:'market',name:'MARKET',bx:6,bz:6,la:1,lb:1,bg:'#2e9a46',fg:'#ffffff',h:12,inter:true,rob:[300,650],wl:2,pop:'Market'},
+  {k:'jewel',name:'ZARGARLIK',bx:5,bz:4,la:0,lb:1,bg:'#6a2aa8',fg:'#ffe9a8',h:14,inter:true,rob:[900,1700],wl:3,pop:'Zargarlik do‘koni'},
+  {k:'bank',name:'BANK',bx:6,bz:4,la:1,lb:0,bg:'#1c4a3a',fg:'#ffe9a8',h:20,inter:true,rob:[2200,4200],wl:4,pop:'Bank'},
+  {k:'cafe',name:'KAFE',bx:4,bz:5,la:1,lb:1,bg:'#8a4a22',fg:'#fff1d6',h:11,inter:true,rob:[150,320],wl:1,pop:'Kafe'},
+  {k:'spray',name:'AVTO-YUVISH',bx:4,bz:6,la:0,lb:0,bg:'#c9302c',fg:'#ffffff',h:10}
 ];
 const SKEY=new Set(SPECIALS.map(s=>[s.bx,s.bz,s.la,s.lb].join()));
 function lotRect(b,la,lb){const x0=b.x0+4+la*34,z0=b.z0+4+lb*34;return{x0,z0,x1:x0+30,z1:z0+30};}
@@ -1552,7 +1553,7 @@ function rampH(x,z){
   for(const b of BLOCKS){
     swMB.box(b.x0+36,.09,b.z0+36,72,.18,72,0,[1,1,1],{su:1/6,sv:1/6});
     if(b.type==='park'){
-      const landmark=(b.bx===2&&b.bz===5)||(b.bx===5&&b.bz===2);
+      const landmark=(b.bx===2+BOFF&&b.bz===5+BOFF)||(b.bx===5+BOFF&&b.bz===2+BOFF);
       if(landmark){
         swMB.rect(b.x0+4,b.z0+4,b.x0+68,b.z0+68,.205,(px,pz)=>[(px-b.x0)/7,(pz-b.z0)/7],[1,1,1]);
         const cx=b.x0+36,cz=b.z0+36;
@@ -1647,7 +1648,7 @@ function rampH(x,z){
     const m=new THREE.Mesh(new THREE.TorusGeometry(r,t,10,64),material);
     m.rotation.x=Math.PI/2;m.position.set(x,y,z);m.castShadow=true;parent.add(m);return m;
   };
-  const mosqueCenter={x:gl(2)+RH+36,z:gl(5)+RH+36};
+  const mosqueCenter={x:gl(2+BOFF)+RH+36,z:gl(5+BOFF)+RH+36};
   const mosque=new THREE.Group();mosque.position.set(mosqueCenter.x,0,mosqueCenter.z);world.add(mosque);
   landmarkCylinder(mosque,28,30,1.1,0,.55,0,landmarkMats.gold,48);
   landmarkCylinder(mosque,26,28,1.0,0,1.55,0,landmarkMats.stone,48);
@@ -1720,7 +1721,7 @@ function rampH(x,z){
   window.__worldLook=window.__worldLook||{};window.__worldLook.mosque=mosque;window.__worldLook.mosaicBand=mosaicBand;
 
   // A separate futuristic observation spire on the opposite civic plaza.
-  const towerCenter={x:gl(5)+RH+36,z:gl(2)+RH+36};
+  const towerCenter={x:gl(5+BOFF)+RH+36,z:gl(2+BOFF)+RH+36};
   const spire=new THREE.Group();spire.position.set(towerCenter.x,0,towerCenter.z);world.add(spire);
   landmarkCylinder(spire,22,24,1.0,0,.5,0,landmarkMats.darkStone,48);
   landmarkRing(spire,20,.34,0,1.08,0,landmarkMats.gold);
@@ -1815,7 +1816,7 @@ function rampH(x,z){
   }
   /* skyline backdrop */
   for(let k=0;k<170;k++){
-    const a=R()*TAU,r=420+R()*650,x=Math.cos(a)*r,z=Math.sin(a)*r;if(Math.abs(x)<395&&Math.abs(z)<395)continue;
+    const a=R()*TAU,r=END+60+R()*700,x=Math.cos(a)*r,z=Math.sin(a)*r;if(Math.abs(x)<END+35&&Math.abs(z)<END+35)continue;
     const w=20+R()*34,d=20+R()*34,h=115+Math.pow(R(),1.65)*260,st=pick([1,2,2,2,3]);
     bMB[st].box(x,h/2,z,w,h,d,R()*3,[1,1,1],{su:1/16,sv:1/16,ou:R(),ov:R()},true,ROOFUV);
   }
@@ -2740,7 +2741,7 @@ const EngineAudio={
       }));
       if(buffers.length!==6)throw new Error('All six engine RPM loops are required.');
       this.buffers=buffers;
-      this.channels=Array.from({length:4},()=>this.makeChannel());
+      this.channels=Array.from({length:5},()=>this.makeChannel());
       this.ready=true;
       window.__engineAudioReady=true;
     }catch(error){
@@ -2765,7 +2766,7 @@ const EngineAudio={
       source.connect(gain);gain.connect(panner);source.start();
       return{source,gain};
     });
-    return{panner,filter,loops,car:null,throttle:0,speed:0};
+    return{panner,filter,loops,car:null,throttle:0,speed:0,gear:1,rpm:.15,shiftT:0,lastThr:0,popT:0};
   },
   setPosition(panner,x,y,z){
     if(panner.positionX){
@@ -2774,52 +2775,84 @@ const EngineAudio={
       panner.positionZ.setTargetAtTime(z,AU.ctx.currentTime,.04);
     }else panner.setPosition(x,y,z);
   },
+  /* The six recordings are the same engine at rising RPM (fundamentals measured: 43, 60, 65, 70, 73, 76 Hz).
+     Each car runs a small gearbox model: RPM climbs with road speed inside a gear, drops when it shifts up,
+     idles when stopped and revs freely with the clutch in. The two nearest recordings are cross-faded and
+     both re-pitched to the exact engine note, so the sound rises and falls smoothly instead of stepping. */
+  F:[42.8,60.1,64.9,70,73,76.3],
+  GT:[.17,.31,.46,.62,.8,1.0],
+  kick:-9,
+  remoteCars(){
+    const out=[];
+    for(const id in REMOTE){const r=REMOTE[id];if(!r.v||r.hide)continue;
+      const e=r._eng||(r._eng={x:0,y:0,z:0,spd:0,T:CST.sedan,remote:true,thr:0,lastSp:0});
+      e.x=r.x;e.y=r.y;e.z=r.z;e.T=CST[r.carKey.split(':')[0]]||CST.sedan;const sp=Math.abs(r.sp||0);
+      const acc=(sp-e.lastSp);e.lastSp=sp;e.thr=clamp(e.thr+(acc>.02?.25:(acc<-.05?-.3:-.04)),sp>1?.25:0,1);e.spd=sp;out.push(e);}
+    return out;
+  },
   update(dt){
     if(!this.ready||!AU.ctx||AU.ctx.state!=='running')return;
     const listener=camera.position;
     const playerCar=me.car&&!me.car.dead?me.car:null;
-    const nearby=CARS
-      .filter(c=>c.driver==='ai'&&!c.dead&&c.m&&c.m.group&&c.m.group.visible)
-      .map(c=>({car:c,d2:dist2(c.x,c.z,listener.x,listener.z)}))
-      .filter(item=>item.d2<100*100)
-      .sort((a,b)=>a.d2-b.d2)
-      .slice(0,playerCar?3:4);
-    const selected=playerCar?[playerCar,...nearby.map(item=>item.car)]:nearby.map(item=>item.car);
-    const now=AU.ctx.currentTime;
-    for(let channelIndex=0;channelIndex<this.channels.length;channelIndex++){
-      const channel=this.channels[channelIndex],car=selected[channelIndex];
-      if(!car){
-        channel.car=null;
-        for(const loop of channel.loops)loop.gain.gain.setTargetAtTime(0,now,.16);
-        continue;
-      }
-      const isPlayer=car===playerCar;
+    const near=[];
+    for(const e of this.remoteCars()){const d2=dist2(e.x,e.z,listener.x,listener.z);if(d2<110*110)near.push({car:e,d2,pri:0});}
+    for(const c of CARS){if(c.driver!=='ai'||c.dead||!c.m||!c.m.group||!c.m.group.visible)continue;const d2=dist2(c.x,c.z,listener.x,listener.z);if(d2<90*90)near.push({car:c,d2:d2+900,pri:1});}
+    near.sort((a,b)=>a.d2-b.d2);
+    const selected=playerCar?[playerCar]:[];
+    for(const it of near){if(selected.length>=this.channels.length)break;selected.push(it.car);}
+    const now=AU.ctx.currentTime,F=this.F,GT=this.GT;
+    for(let ci=0;ci<this.channels.length;ci++){
+      const ch=this.channels[ci],car=selected[ci];
+      if(!car){ch.car=null;for(const loop of ch.loops)loop.gain.gain.setTargetAtTime(0,now,.16);continue;}
+      if(ch.car!==car){ch.car=car;ch.gear=1;ch.rpm=.18;ch.shiftT=0;ch.throttle=0;}
+      const isPlayer=car===playerCar,T=car.T||CST.sedan,vmax=Math.max(T.vmax||40,1);
       const distance=Math.sqrt(dist2(car.x,car.z,listener.x,listener.z));
-      const distanceGain=isPlayer ? .68 : (clamp(1-distance/92,0,1)*.24);
-      const throttle=isPlayer
-        ?clamp(Math.abs(inputs().thr),0,1)
-        :clamp(car.spd/Math.max(car.T.vmax,1)*.72+(car.ai&&car.ai.speed>car.spd ? .12 : 0),0,1);
-      const speed=clamp(car.spd/Math.max(car.T.vmax,1),0,1);
-      channel.throttle+=(throttle-channel.throttle)*Math.min(1,dt*5);
-      channel.speed+=(speed-channel.speed)*Math.min(1,dt*3);
-      const rpm=clamp(channel.throttle*.55+Math.min(channel.speed*1.1,.6),0,1);
-      const samplePosition=rpm*(channel.loops.length-1);
-      const lower=Math.floor(samplePosition);
-      const upper=Math.min(channel.loops.length-1,lower+1);
-      const blend=samplePosition-lower;
-      const totalGain=(.16+channel.throttle*.34+channel.speed*.06)*distanceGain;
-      for(let i=0;i<channel.loops.length;i++){
-        let weight=0;
-        if(i===lower)weight=1-blend;
-        else if(i===upper)weight=blend;
-        const loop=channel.loops[i];
-        loop.gain.gain.setTargetAtTime(totalGain*weight,now,.07);
-        loop.source.playbackRate.setTargetAtTime(.92*(1+channel.throttle*.08),now,.09);
+      const thrIn=isPlayer?clamp(Math.abs(inputs().thr)+(inputs().brk&&car.fwd<.5?Math.abs(inputs().brk):0),0,1)
+        :car.remote?car.thr:clamp(car.spd/vmax*.72+(car.ai&&car.ai.speed>car.spd?.3:0),0,1);
+      ch.throttle+=(thrIn-ch.throttle)*Math.min(1,dt*(thrIn>ch.throttle?9:6));
+      const sf=clamp(Math.abs(car.spd)/vmax,0,1.05);
+      /* gearbox */
+      ch.shiftT=Math.max(0,ch.shiftT-dt);
+      let g=ch.gear;const lo=g>1?GT[g-2]:0,hi=GT[g-1];
+      let inGear=clamp((sf)/hi,0,1.08);
+      if(inGear>.93&&g<GT.length&&ch.throttle>.15){ch.gear=g+1;ch.shiftT=.2;if(isPlayer&&ch.throttle>.7&&sf>.25)this.pop(car,isPlayer,1);}
+      else if(g>1&&sf<lo*.72){ch.gear=g-1;ch.shiftT=.12;}
+      g=ch.gear;inGear=clamp(sf/GT[g-1],0,1.08);
+      /* target rpm (0 = idle ~800, 1 = redline) */
+      let tgt;
+      if(sf<.035)tgt=.1+ch.throttle*.62;                       /* standing: idle, or revving with the clutch in */
+      else if(g===1&&sf<.08)tgt=Math.max(.1+inGear*.85,.3+ch.throttle*.4); /* pulling away: clutch slipping */
+      else tgt=.1+inGear*.85+ch.throttle*.05;
+      if(isPlayer&&S.t-this.kick<.55)tgt=Math.max(tgt,.5*Math.sin(clamp((S.t-this.kick)/.55,0,1)*Math.PI)+.1); /* starter + catch */
+      if(car.slip>.35&&ch.throttle>.5)tgt=Math.min(1,tgt+.18);  /* wheelspin */
+      ch.rpm+=(clamp(tgt,.08,1.02)-ch.rpm)*Math.min(1,dt*(ch.shiftT>0?16:(tgt>ch.rpm?5+ch.throttle*5:3.5)));
+      /* throttle lifted at high revs: a couple of exhaust pops */
+      ch.popT=Math.max(0,ch.popT-dt);
+      if(ch.lastThr>.7&&ch.throttle<.25&&ch.rpm>.62&&ch.popT<=0&&(T===CST.sport||T===CST.police||Math.random()<.35)){ch.popT=1.2;this.pop(car,isPlayer,2+Math.floor(Math.random()*2));}
+      ch.lastThr=ch.throttle;
+      /* engine note -> pick and re-pitch the two nearest recordings */
+      const f=40+ch.rpm*74;
+      let i=0;while(i<F.length-2&&f>F[i+1])i++;
+      const blend=clamp((f-F[i])/(F[i+1]-F[i]),0,1);
+      const load=.32+ch.throttle*.68;
+      const dg=isPlayer?.62:(car.remote?clamp(1-distance/105,0,1)*.5:clamp(1-distance/88,0,1)*.24);
+      const shiftDip=ch.shiftT>0?.45:1;
+      const total=(.14+load*.42+ch.rpm*.16)*dg*shiftDip;
+      for(let k=0;k<ch.loops.length;k++){
+        const w=k===i?1-blend:(k===i+1?blend:0),loop=ch.loops[k];
+        loop.gain.gain.setTargetAtTime(total*w,now,.05);
+        if(w>0)loop.source.playbackRate.setTargetAtTime(clamp(f/F[k],.6,1.6),now,.04);
       }
-      this.setPosition(channel.panner,car.x,car.y+.65,car.z);
-      channel.filter.frequency.setTargetAtTime(isPlayer?2600:7600,now,.18);
-      channel.car=car;
+      if(isPlayer)this.playerRpm=800+ch.rpm*5800;
+      this.setPosition(ch.panner,car.x,(car.y||0)+.65,car.z);
+      /* off-throttle the engine sounds duller; from inside your own car it's a little muffled */
+      const bright=(isPlayer?3200:6500)+ch.throttle*(isPlayer?3600:2500)+ch.rpm*1200;
+      ch.filter.frequency.setTargetAtTime(bright,now,.12);
     }
+  },
+  pop(car,isPlayer,n){
+    if(!AU.ctx||!S.sound)return;const c=AU.ctx,out=isPlayer?AU.master:AU.at({x:car.x,y:(car.y||0)+.5,z:car.z},5);
+    for(let k=0;k<n;k++){const t=c.currentTime+.04+k*(.07+Math.random()*.07);AU.nhit(t,.05+Math.random()*.04,.32+Math.random()*.25,600+Math.random()*900,'bandpass',out);}
   }
 };
 
@@ -3079,7 +3112,7 @@ function explodeCar(c,byMe){
 function enterCar(c){
   if(c.dead||c.remote||me.car)return;
   if(c.driver==='ai'||c.driver==='cop'){const p=pedFromCar(c);if(c.kind==='cop')crime(Math.max(2,me.wanted),'Politsiya mashinasini o‘g‘irlash');else crime(Math.max(1,me.wanted),'Mashina o‘g‘irlash');}
-  c.driver='player';setRealCarShadow(c,true);aimT=null;$('lock').hidden=true;c.ai=null;me.car=c;if(MUSIC.list.length)AU.station=4;me.hum.g.visible=false;me.invuln=.3;
+  c.driver='player';setRealCarShadow(c,true);aimT=null;EngineAudio.kick=S.t;$('lock').hidden=true;c.ai=null;me.car=c;if(MUSIC.list.length)AU.station=4;me.hum.g.visible=false;me.invuln=.3;
   c.m.beam.visible=true;objEvent('car');
   netPresenceDirty=true;
 }
@@ -3459,7 +3492,7 @@ const cam={pos:new V3(),ang:0,mode:0,snap:true,fov:62,look:new V3()};
 const REMOTE={};let netPresenceDirty=true,room=null,myPeer=null,netOn=false,myName='';
 function flashDmg(a){const d=$('dmg');d.style.transition='none';d.style.opacity=a;requestAnimationFrame(()=>{d.style.transition='opacity .6s';d.style.opacity=0;});}
 me.hum=buildHuman({skin:0xe0ac80,hair:0x15110d,shirt:0x2e6bd1,pants:0x2a3550,shoe:0xdddddd,castShadow:true});scene.add(me.hum.g);setHumanWeapon(me.hum,1);
-{const sx=gl(3),sz=gl(5);me.x=sx;me.z=sz;me.y=.18;me.h=-Math.PI/4;me.yaw=-Math.PI/4;}
+{const sx=gl(3+BOFF),sz=gl(5+BOFF);me.x=sx;me.z=sz;me.y=.18;me.h=-Math.PI/4;me.yaw=-Math.PI/4;}
 const dirv=new V3();
 function inputs(){
   const typing=S.chat||S.shopOpen||me.dead||S.paused;
@@ -3514,7 +3547,7 @@ function updCamera(dt){
   const c=me.car;
   if(S.state==='menu'){
     // Slow cinematic orbit over the real 3D Samarqand district.
-    const cx=gl(2)+RH+36,cz=gl(5)+RH+36,a=S.t*.025-.72,r=122;
+    const cx=gl(2+BOFF)+RH+36,cz=gl(5+BOFF)+RH+36,a=S.t*.025-.72,r=122;
     camera.position.set(cx+Math.cos(a)*r,35+Math.sin(S.t*.08)*1.4,cz+Math.sin(a)*r);
     camera.lookAt(cx,13,cz);camera.fov=damp(camera.fov,48,4,dt);camera.updateProjectionMatrix();
     camPos.copy(camera.position);return;
@@ -3939,7 +3972,7 @@ const dotTex=(()=>{const c=cv(64,64),g=c.getContext('2d');const r=g.createRadial
 const dotMat=new THREE.MeshBasicMaterial({map:dotTex,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});
 const dotMesh=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),dotMat,GMAX);dotMesh.setColorAt(0,new THREE.Color(1,1,1));dotMesh.count=0;dotMesh.frustumCulled=false;scene.add(dotMesh);
 const FACES=[[-1,0],[1,0],[0,-1],[0,1],[0,0]];const gKeys=new Set();
-const grafOk=(x,y,z)=>x>-520&&x<3620&&z>-520&&z<520&&y>-1&&y<200;
+const grafOk=(x,y,z)=>x>-720&&x<3620&&z>-720&&z<720&&y>-1&&y<200;
 const _gc=new THREE.Color();
 const hexOf=c=>(c>=0&&c<16)?PAINT[c]:c; /* eski saqlangan format: indeks */
 function addDot(x,y,z,f,hex,s,dedupe){
@@ -4473,7 +4506,7 @@ function frame(now){
     const sd=skyU.sunDir.value;sun.position.copy(sun.target.position).addScaledVector(sd,160);moonL.position.copy(sun.target.position).addScaledVector(sd,-160);moonL.target.position.copy(sun.target.position);moonL.target.updateMatrixWorld();
     hudAcc+=dt;if(play&&hudAcc>=.033){updHUD(hudAcc);hudAcc=0;}
     flushPaint(dt);VOX.listen();updObjMark();updDyn(dt);updMusic();updOutsideRadio();updStreetProps(dt);updFps(dt);if(play)AU.life&&AU.life(dt);if(play){updCoins(dt);updFun(dt);}
-    AU.update(dt,!!me.car,me.car?900+((me.car.spd/me.car.T.vmax*5.5)%1)*.75*5600+.25*5600:900,me.car?inputs().thr:0,me.car&&me.car.slip>.2&&me.car.spd>9?me.car.slip*2:0,(()=>{let m=1e9;if(me.wanted>0)for(const c of CARS)if(c.kind==='cop'&&c.siren&&!c.dead){const d=Math.hypot(c.x-me.x,c.z-me.z);if(d<m)m=d;}m=Math.min(m,ghostCopDist());return m<1e9?clamp(1-m/160,0,1):0;})(),true);
+    AU.update(dt,!!me.car,me.car?(EngineAudio.ready&&EngineAudio.playerRpm?EngineAudio.playerRpm:900+((me.car.spd/me.car.T.vmax*5.5)%1)*.75*5600+.25*5600):900,me.car?inputs().thr:0,me.car&&me.car.slip>.2&&me.car.spd>9?me.car.slip*2:0,(()=>{let m=1e9;if(me.wanted>0)for(const c of CARS)if(c.kind==='cop'&&c.siren&&!c.dead){const d=Math.hypot(c.x-me.x,c.z-me.z);if(d<m)m=d;}m=Math.min(m,ghostCopDist());return m<1e9?clamp(1-m/160,0,1):0;})(),true);
     EngineAudio.update(dt);updHeadlights();
   }
   if(S.shadows&&(shadowFc<4||shadowFc%shadowSkip===0))renderer.shadowMap.needsUpdate=true;shadowFc++;
