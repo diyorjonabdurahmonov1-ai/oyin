@@ -335,6 +335,11 @@ button{cursor:pointer}
 #tV{left:calc(var(--gl) + 150px);bottom:170px;background:rgba(63,217,196,.4)}
 #ioshint{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);transform:translateX(-50%);z-index:20;width:min(420px,92vw);background:rgba(6,8,12,.94);border:1px solid rgba(223,184,126,.5);border-radius:10px;padding:12px 14px;color:#fff;font:600 14px/1.35 system-ui,sans-serif}#ioshint button{display:block;margin:8px 0 0 auto;padding:6px 16px;border:0;border-radius:6px;background:#3fd9c4;color:#06201c;font-weight:700}
 #lock{position:absolute;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;border:2px solid #ff3b30;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.6),0 0 10px rgba(255,59,48,.7);pointer-events:none;z-index:2}#lock.on{border-width:3px;transform:scale(.8)}
+#gai{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 96px);transform:translateX(-50%);width:min(460px,92vw);background:rgba(8,14,30,.92);border:1px solid rgba(120,170,255,.55);border-left:4px solid #3d7bff;border-radius:10px;padding:12px 14px;pointer-events:auto;z-index:6;color:#fff}
+#gaih{font:700 12px/1 var(--font-d,sans-serif);letter-spacing:.14em;color:#8fb4ff;margin-bottom:6px}#gait{font-size:16px;line-height:1.35;margin-bottom:10px;min-height:22px}
+#gaib{display:flex;gap:8px;flex-wrap:wrap}#gaib button{flex:1;min-width:120px;padding:11px 8px;border:0;border-radius:8px;font-weight:700;font-size:14px;background:#2a4f9c;color:#fff}#gaib button[data-a=flee]{background:#9c2a2a}#gaib[hidden]{display:none}
+#gaiw{position:absolute;left:50%;top:calc(env(safe-area-inset-top,0px) + 70px);transform:translateX(-50%);background:rgba(20,40,110,.9);border:2px solid #fff;color:#fff;font:700 18px/1.2 var(--font-d,sans-serif);padding:10px 18px;border-radius:8px;letter-spacing:.05em;animation:pulse .7s infinite;pointer-events:none;text-align:center}
+#flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .5s;z-index:7}
 #tV.talk{background:rgba(255,59,48,.8);border-color:#fff;animation:pulse .8s infinite}
 #voice{pointer-events:auto;cursor:pointer;touch-action:none}
 #tM{left:calc(var(--gl) + 150px);bottom:236px;width:52px;height:52px;background:rgba(255,200,61,.35)}
@@ -677,7 +682,7 @@ button{cursor:pointer}
     <div id="prog" class="bar" hidden><i style="background:var(--gold)"></i></div>
     <div id="prompt" hidden></div>
     <div id="voice" hidden><span id="vdot"></span><b>V</b><span id="vtxt">Mikrofon: V (yoqish / o‘chirish)</span></div>
-    <div id="cross" hidden></div><div id="lock" hidden></div>
+    <div id="cross" hidden></div><div id="gai" hidden><div id="gaih">GAI INSPEKTORI</div><div id="gait"></div><div id="gaib"><button data-a="docs">1 · Hujjatlarni berish</button><button data-a="sorry">2 · Uzr so‘rash</button><button data-a="flee">3 · Qochish</button></div></div><div id="gaiw" hidden></div><div id="flash"></div><div id="lock" hidden></div>
   </div>
   <input id="chatin" maxlength="120" enterkeyhint="send" placeholder="Xabar yozing va Enter bosing" autocomplete="off">
   <div id="big"></div>
@@ -1495,8 +1500,59 @@ function rampH(x,z){
   return 0;
 }
 
+/* ====================== FUNNY AD BANNERS ====================== */
+const AD_SPOTS=[];
+const ADS=[
+  ['ISSIQ SOMSA','Faqat 5 000 so‘m!','Ikkinchisi ham 5 000','#c0392b','#ffd54a','SOMSAXONA “QIROL”'],
+  ['ESKI MASHINANGIZNI','musorga topshiring — biz sizga yangi mashina beramiz!*','*o‘yinchoq','#1d3557','#ffffff','AVTO-ALMASHUV'],
+  ['TAKSI “TEZKOR”','Manzilingizga yetkazamiz...','...ertaga','#f1c40f','#111111','☎ 1-2-3'],
+  ['TIRBANDLIKDAN','charchadingizmi?','UYDA QOLING!','#2c3e50','#7fffd4','SHAHAR HOKIMIYATI'],
+  ['TO‘Y KREDITI 0%*','Qo‘shningiznikidan zo‘r to‘y qiling!','*keyin gaplashamiz','#8e44ad','#ffe9a8','BANK “ISHONCH”'],
+  ['OSH MARKAZI','Osh tayyor bo‘lmasa, pulini qaytaramiz','(osh qaytmaydi)','#e67e22','#ffffff','“KATTA QOZON”'],
+  ['YANGI TELEFON!','Zaryadi 3 kun turadi*','*yoqmasangiz','#111111','#4cd964','QIROL MOBILE'],
+  ['SPORT ZALI','Birinchi oy BEPUL!','Ikkinchi oy baribir kelmaysiz','#16a085','#ffffff','“KUCH” FITNES'],
+  ['QIROL FM','Eng zo‘r qo‘shiqlar, reklamasiz!*','*bu reklama','#e84393','#ffffff','101.1 FM'],
+  ['CHOYXONA','Choy — TEKIN!','Piyolasi 20 000 so‘m','#6d4c41','#ffe0b2','“QOZON” KAFE'],
+  ['AVTOMAKTAB','3 kunda haydashni o‘rgatamiz','To‘xtashni — 4-kuni','#0984e3','#ffffff','“RUL” MAKTABI'],
+  ['BANK “ISHONCH”','Pulingizni ishonchli saqlaymiz','Sizdan ham','#1c4a3a','#ffe9a8','24/7'],
+  ['ISSIQ NON','Kecha yopilgan,','bugun issiq ko‘rinadi','#d35400','#fff3e0','“TANDIR” NONXONASI'],
+  ['QIZIL CHIROQ','= TO‘XTASH','GAI sizni kuzatyapti 👮','#b71c1c','#ffffff','YO‘L XAVFSIZLIGI'],
+  ['SARTAROSHXONA','Sochingizni olamiz','Pulingizni ham','#34495e','#f5f6fa','“QAYCHI”'],
+  ['MANTI','Bitta yesangiz — to‘ymaysiz','Beshta yesangiz — turolmaysiz','#c0392b','#ffffff','“BUG‘ QOZON”']
+];
+function adAtlas(){
+  const CW=512,CH=224,cols=4,rows=Math.ceil(ADS.length/cols),c=cv(CW*cols,256*rows),g=c.getContext('2d');
+  const fit=(t,max,size,weight)=>{let s=size;do{g.font=weight+' '+s+'px Oswald, Impact, Arial Black, sans-serif';s-=2;}while(g.measureText(t).width>max&&s>12);};
+  ADS.forEach((a,k)=>{const x=(k%cols)*CW,y=Math.floor(k/cols)*256;
+    g.fillStyle=a[3];g.fillRect(x,y,CW,CH);
+    const gr=g.createLinearGradient(0,y,0,y+CH);gr.addColorStop(0,'rgba(255,255,255,.14)');gr.addColorStop(1,'rgba(0,0,0,.22)');g.fillStyle=gr;g.fillRect(x,y,CW,CH);
+    g.strokeStyle=a[4];g.lineWidth=6;g.strokeRect(x+8,y+8,CW-16,CH-16);
+    g.fillStyle=a[4];g.textAlign='center';g.textBaseline='middle';
+    fit(a[0],CW-50,64,'700');g.fillText(a[0],x+CW/2,y+58);
+    fit(a[1],CW-50,32,'600');g.fillText(a[1],x+CW/2,y+112);
+    fit(a[2],CW-60,30,'italic 600');g.globalAlpha=.9;g.fillText(a[2],x+CW/2,y+152);g.globalAlpha=1;
+    g.fillStyle='rgba(0,0,0,.35)';g.fillRect(x+8,y+CH-44,CW-16,36);g.fillStyle=a[4];fit(a[5],CW-60,24,'700');g.fillText(a[5],x+CW/2,y+CH-26);
+  });
+  const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;t.anisotropy=MAXANI;return{t,cols,rows,CH};
+}
+function buildAdBanners(){
+  if(!AD_SPOTS.length)return;
+  const A=adAtlas(),R=rng(31337),n=AD_SPOTS.length;
+  const pos=new Float32Array(n*12),uv=new Float32Array(n*8),nor=new Float32Array(n*12),idx=[];
+  AD_SPOTS.forEach((sp,k)=>{
+    const ad=Math.floor(R()*ADS.length),u0=(ad%A.cols)/A.cols,u1=u0+1/A.cols,vr=Math.floor(ad/A.cols),v1=1-vr/A.rows,v0=v1-(A.CH/256)/A.rows;
+    const cs=Math.cos(sp.ry),sn=Math.sin(sp.ry),hw=sp.w/2,hh=sp.h/2;
+    const P=[[-hw,-hh],[hw,-hh],[hw,hh],[-hw,hh]];
+    P.forEach(([lx,ly],q)=>{const o=k*12+q*3;pos[o]=sp.x+lx*cs;pos[o+1]=sp.y+ly;pos[o+2]=sp.z-lx*sn;nor[o]=sn;nor[o+1]=0;nor[o+2]=cs;});
+    uv.set([u0,v0,u1,v0,u1,v1,u0,v1],k*8);const b=k*4;idx.push(b,b+1,b+2,b,b+2,b+3);
+  });
+  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setAttribute('normal',new THREE.BufferAttribute(nor,3));geo.setAttribute('uv',new THREE.BufferAttribute(uv,2));geo.setIndex(idx);geo.computeBoundingSphere();
+  const mat=new THREE.MeshBasicMaterial({map:A.t,color:0xbbbbbb,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+  const m=new THREE.Mesh(geo,mat);m.name='adBanners';scene.add(m);AD_MAT=mat;
+}
+let AD_MAT=null;
 (function buildWorld(){
-  const R=rng(2024);
+  const R=rng(2024),adR=rng(909);
   const roadMB=new MB(),interMB=new MB(),swMB=new MB(),grassMB=new MB(),markMB=new MB(),propMB=new MB(),lampMB=new MB(),skyMB=[new MB(),new MB(),new MB(),new MB()],bMB=[new MB(),new MB(),new MB(),new MB()];
   const tlMB={};for(const k in TL)tlMB[k]=new MB();
   const lampPts=[],poolMB=new MB();
@@ -1594,8 +1650,12 @@ function rampH(x,z){
       if(st!==2)for(const [ox,oz,sx,sz] of [[0,-1,w,.3],[0,1,w,.3],[-1,0,.3,d],[1,0,.3,d]]){const th=h>65?h*.52:h;trimMB.box(cx+ox*(w/2-.15),th+.45,cz+oz*(d/2-.15),sx,.9,sz,0,ct,{su:.25,sv:.25},true);}
       ROOFS.push({x:cx,z:cz,w:h>65?w*.48:w,d:h>65?d*.48:d,h});
       addCol(x0,z0,x1,z1,h);
+      /* funny ad banners on street-facing walls */
+      if(adR()<.34){const onX=adR()<.5,len=onX?d:w,bw=Math.min(len*.82,15),bh=bw*.44,top=Math.min(h-1.2,(h>65?h*.52:h)-1.2),y=Math.min(5.4+bh/2+adR()*6,top-bh/2);
+        if(y-bh/2>4.6)AD_SPOTS.push(onX?{x:la?x1+.08:x0-.08,z:cz,y,w:bw,h:bh,ry:la?Math.PI/2:-Math.PI/2}:{x:cx,z:lb?z1+.08:z0-.08,y,w:bw,h:bh,ry:lb?0:Math.PI});}
     }
   }
+  buildAdBanners();
   /* ================= CINEMATIC CITY LANDMARKS ================= */
   const limestoneTexture=(()=>{
     const c=cv(512,512),g=c.getContext('2d');
@@ -1946,7 +2006,7 @@ function updateNightProps(){
   const n=NIGHT.v;
   matLampHead.color.setRGB(.5+n*.6,.5+n*.45,.5+n*.2);
   __lampGlow.material.opacity=clamp(n*1.3,0,.9);__pool.material.opacity=clamp(n*1.1,0,.8);
-  matShopGlass.emissiveIntensity=.25+n*1.1;
+  matShopGlass.emissiveIntensity=.25+n*1.1;if(AD_MAT){const k=.62+n*.2;AD_MAT.color.setRGB(k,k,k);}
   /* traffic light cycle: 24s */
   const p=S.t%24;
   const st=(ax)=>{const q=ax==='ew'?p:(p+12)%24;return q<9?'g':(q<11?'y':'r');};
@@ -2709,6 +2769,9 @@ const AU={ctx:null,on:false,station:0,
   ping(f){if(!this.ctx||!S.sound)return;const c=this.ctx,t=c.currentTime,o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.12,t+.01);g.gain.exponentialRampToValueAtTime(.0005,t+.22);o.connect(g);g.connect(this.master);o.start(t);o.stop(t+.25);},
   hit(v){if(!this.ctx)return;this.nhit(this.ctx.currentTime,.22,clamp(v/20,.1,.8),420+Math.random()*300,'lowpass');},
   horn(p){if(!this.ctx||!S.sound)return;const c=this.ctx,t=c.currentTime,out=this.at(p,5);for(const f of [349.2,440]){const o=c.createOscillator(),g=c.createGain(),lp=c.createBiquadFilter();o.type='sawtooth';o.frequency.value=f;lp.type='lowpass';lp.frequency.value=1350;lp.Q.value=.55;g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.075,t+.025);g.gain.exponentialRampToValueAtTime(.0005,t+.36);o.connect(lp);lp.connect(g);g.connect(out);o.start(t);o.stop(t+.4);}},
+  whistle(p){if(!this.ctx||!S.sound)return;const c=this.ctx,t=c.currentTime,out=this.at(p,6);
+    for(const [st,du] of [[0,.22],[.3,.55]]){const o=c.createOscillator(),lfo=c.createOscillator(),lg=c.createGain(),g=c.createGain();o.type='sine';o.frequency.value=2950;lfo.frequency.value=34;lg.gain.value=160;lfo.connect(lg);lg.connect(o.frequency);
+      g.gain.setValueAtTime(.0001,t+st);g.gain.linearRampToValueAtTime(.16,t+st+.02);g.gain.setValueAtTime(.16,t+st+du-.04);g.gain.exponentialRampToValueAtTime(.0005,t+st+du);o.connect(g);g.connect(out);o.start(t+st);lfo.start(t+st);o.stop(t+st+du+.02);lfo.stop(t+st+du+.02);}},
   static(d){if(!this.ctx||!S.sound)return;const c=this.ctx,t=c.currentTime,s=c.createBufferSource();s.buffer=this.nb;s.loop=true;
     const bp=c.createBiquadFilter();bp.type='bandpass';bp.frequency.value=2400;bp.Q.value=.6;const g=c.createGain();
     g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.09,t+.04);g.gain.setValueAtTime(.09,t+d*.6);g.gain.exponentialRampToValueAtTime(.0005,t+d);
@@ -2933,6 +2996,11 @@ function updPed(p,dt,dpl){
   if(p.dead){p.t+=dt;animHuman(p.h,0,dt,false,0,true);g.position.set(p.x,p.y+.12,p.z);g.rotation.y=p.rot;if(p.t>28){p.gone=true;}return;}
   let spd=0,aim=false;
   if(p.stun>0){p.stun-=dt;}
+  else if(p.gai&&me.wanted===0){
+    const dx=p.gx-p.x,dz=p.gz-p.z,d=Math.hypot(dx,dz);
+    if(d>.35){spd=d>6?2.6:1.5;const a=Math.atan2(dx,dz);p.rot=dampAng(p.rot,a,8,dt);p.x+=Math.sin(a)*Math.min(d,spd*dt);p.z+=Math.cos(a)*Math.min(d,spd*dt);}
+    else{const fa=p.lookMe?Math.atan2(me.x-p.x,me.z-p.z):p.face;p.rot=dampAng(p.rot,fa,5,dt);}
+  }
   else if(p.kind==='cop'){
     const dx=me.x-p.x,dz=me.z-p.z,d=Math.sqrt(dx*dx+dz*dz);p.rot=dampAng(p.rot,Math.atan2(dx,dz),8,dt);
     aim=d<40;
@@ -3111,6 +3179,7 @@ function explodeCar(c,byMe){
 }
 function enterCar(c){
   if(c.dead||c.remote||me.car)return;
+  if(c.stolen===undefined)c.stolen=(c.driver==='ai'||c.driver==='cop'||c.kind==='cop')?true:Math.random()<.4;
   if(c.driver==='ai'||c.driver==='cop'){const p=pedFromCar(c);if(c.kind==='cop')crime(Math.max(2,me.wanted),'Politsiya mashinasini o‘g‘irlash');else crime(Math.max(1,me.wanted),'Mashina o‘g‘irlash');}
   c.driver='player';setRealCarShadow(c,true);aimT=null;EngineAudio.kick=S.t;$('lock').hidden=true;c.ai=null;me.car=c;if(MUSIC.list.length)AU.station=4;me.hum.g.visible=false;me.invuln=.3;
   c.m.beam.visible=true;objEvent('car');
@@ -3680,7 +3749,7 @@ function updPeds(dt){
   let civ=0;humanBudget=1;
   for(let i=PEDS.length-1;i>=0;i--){
     const p=PEDS[i];
-    if(p.gone||(p.kind==='cop'&&me.wanted===0&&(p.cleanT=(p.cleanT||0)+dt)>12)){scene.remove(p.h.g);recycleHuman(p);PEDS.splice(i,1);continue;}
+    if(p.gone||(p.kind==='cop'&&!p.gai&&me.wanted===0&&(p.cleanT=(p.cleanT||0)+dt)>12)){scene.remove(p.h.g);recycleHuman(p);PEDS.splice(i,1);continue;}
     if(p.kind==='civ')civ++;
     const d2=dist2(p.x,p.z,me.x,me.z);
     if(REAL_ASSETS.people.length){
@@ -3832,6 +3901,7 @@ async function initNet(){
     room.on('boom',m=>{const d=m.data;if(m.isMe||!d||![d.x,d.y,d.z].every(Number.isFinite))return;const dd=Math.hypot(d.x-me.x,d.z-me.z);if(dd>300)return;
       explosion(d.x,d.y,d.z);AU.boom({x:d.x,y:d.y+1,z:d.z});shake=Math.max(shake,clamp(1-dd/60,0,.9));},()=>{});
     room.on('horn',m=>{const d=m.data;if(m.isMe||!d||![d.x,d.z].every(Number.isFinite)||Math.hypot(d.x-me.x,d.z-me.z)>150)return;AU.horn({x:d.x,y:1,z:d.z});},()=>{});
+    room.on('feed',m=>{if(m.isMe||!m.data||typeof m.data.t!=='string')return;feedMsg(m.data.t.slice(0,80));},()=>{});
     room.on('jack',onJack,()=>{});room.on('jackok',onJackOk,()=>{});
     room.on('jackno',m=>{if(m.data&&m.data.to===myPeer&&jackPend){jackPend=null;toast('Mashina juda tez ketyapti, tortib bo‘lmadi');}},()=>{});
     room.on('kill',m=>{if(!m.data)return;feedMsg(String(m.data.k||'?').slice(0,14)+' ➜ '+String(m.data.v||'?').slice(0,14));},()=>{});
@@ -3863,6 +3933,8 @@ function drawMini(){
   const ph=Math.floor(S.t*4)%2;
   for(const c of CARS)if(c.kind==='cop'&&!c.dead&&c.siren)dot(c.x,c.z,ph?'#ff3b3b':'#3b78ff',6);
   for(const p of PEDS)if(p.kind==='cop'&&!p.dead&&me.wanted>0)dot(p.x,p.z,ph?'#ff3b3b':'#3b78ff',4);
+  for(const P of GAI.posts)if(P.ped&&!P.ped.dead)dot(P.ox,P.oz,'#4d8bff',5);
+  for(const C of GAI.cams)dot(C.px,C.pz,'#f2f2f2',3);
   for(const id in REMOTE){const r=REMOTE[id];if(!r.int)dot(r.x,r.z,'#6fe07a',6);if(r.gc)for(const k in r.gc){const g=r.gc[k];dot(g.x,g.z,ph?'#ff3b3b':'#3b78ff',5);}}
   mg.restore();
   /* mission target: blinking, pulsing; pinned to the rim with an arrow when it is off the map */
@@ -4125,7 +4197,7 @@ const VOXF={
   clerk_hi:['clerk_hi_1','clerk_hi_2'],clerk_buy:['clerk_buy_1'],clerk_rob:['clerk_rob_1'],clerk_thanks:['clerk_thanks_1'],
   laugh:['laugh_1','laugh_2','laugh_3','laugh_4','laugh_5','laugh_6'],laugh_m:['laugh_1','laugh_3','laugh_4','laugh_6'],laugh_f:['laugh_2','laugh_5'],
   react_tag:['tag_1','tag_2','tag_3'],react_stunt:['rstunt_1','rstunt_2','rstunt_3'],stunt_ann:['stunt_ann_1','stunt_ann_2'],
-  coin:['coin_1','coin_2'],coin_all:['coin_all'],dance:['dance_1','dance_2'],taunt_m:['taunt_m'],taunt_f:['taunt_f'],hello_m:['hello_m'],hello_f:['hello_f'],sad_m:['sad_m'],sad_f:['sad_f'],cheer_m:['rstunt_2'],cheer_f:['rstunt_3'],ad:['ad_1','ad_2','ad_3','ad_4','ad_5'],ad_samsa:['ad_1'],ad_non:['ad_2'],ad_radio:['ad_3','ad_4'],ad_auto:['ad_5']
+  coin:['coin_1','coin_2'],coin_all:['coin_all'],dance:['dance_1','dance_2'],taunt_m:['taunt_m'],taunt_f:['taunt_f'],hello_m:['hello_m'],hello_f:['hello_f'],sad_m:['sad_m'],sad_f:['sad_f'],cheer_m:['rstunt_2'],cheer_f:['rstunt_3'],ad:['ad_1','ad_2','ad_3','ad_4','ad_5'],ad_samsa:['ad_1'],gai_stop:['gai_stop_1','gai_stop_2'],gai_docs:['gai_docs_1','gai_docs_2'],gai_red:['gai_red_1','gai_red_2'],gai_speed:['gai_speed_1','gai_speed_2'],gai_fine:['gai_fine_1','gai_fine_2'],gai_ok:['gai_ok_1','gai_ok_2'],gai_warn:['gai_warn_1','gai_warn_2'],gai_nosorry:['gai_nosorry_1'],gai_stolen:['gai_stolen_1','gai_stolen_2'],gai_flee:['gai_flee_1','gai_flee_2'],gai_radar:['gai_radar_1'],ad_non:['ad_2'],ad_radio:['ad_3','ad_4'],ad_auto:['ad_5']
 };
 const VOXTXT={cop_chase_1:'To‘xta! Politsiya! Qo‘lingni ko‘tar!',cop_chase_2:'Mashinani to‘xtat! Hoziroq to‘xtat!',cop_chase_3:'Qurolni tashla! Yerga yot!',cop_chase_4:'Qochib qutula olmaysan! To‘xta!',cop_chase_5:'Hammasi tugadi, taslim bo‘l!',cop_chase_6:'Otish! Gumondor qurollangan!',cop_arrest_1:'Sen hibsga olinding. Qo‘llaringni orqaga qil.',cop_arrest_2:'Jim tur! Qimirlama, aks holda otaman.',
   dispatch_carjack:'Barcha postlarga: mashina o‘g‘irlash holati, gumondor xavfli.',dispatch_shoot:'Diqqat, barcha birliklar: qurolli hujum xabar qilindi.',dispatch_rob:'Talonchilik! Barcha mavjud mashinalar voqea joyiga yetib borsin.',dispatch_seen:'Gumondor ko‘rindi, ta‘qibni davom ettiring.',dispatch_lost:'Gumondor izdan chiqdi. Qidiruv bekor qilindi.',ad_1:'Eng mazali issiq samsa faqat bizda! Bitta yesangiz, yana bitta xohlaysiz!',ad_3:'Shahar xabarlari: oldinda tirbandlik. Yoki umuman uyga bormang, baribir yetib bo‘lmaydi.',joke_1:'Bir kishi shifokorga boribdi: «Doktor, xotirjamlikni yo‘qotdim!» Shifokor: «Qachon?» Odam: «Esimda yo‘q!»',joke_3:'O‘g‘li otasiga aytibdi: «Dada, men imtihondan a‘lo oldim!» Otasi: «Qayerda?» O‘g‘il: «Yo‘q, a‘lo olib qo‘yishdi, baho olmadim!»',ad_2:'Yangi, tandirdan uzilgan nonlar! Issiq-issiq, faqat bizda, shoshiling!',ad_4:'Qirol Shahar radiosi! Eng yaxshi qo‘shiqlar, to‘xtovsiz, kechayu kunduz!',ad_5:'Yangi avtosalon ochildi! Eng zamonaviy mashinalar, eng qulay narxlarda!',joke_2:'Do‘stim yangi mashina oldi: qancha yuradi? Kreditini to‘laguncha yuradi!'};
@@ -4160,7 +4232,8 @@ const VOX={bufs:{},loading:false,active:0,last:{},cd:{},loaded:0,lp:{x:0,y:0,z:0
       }else{
         let node=src;
         if(mode==='copradio'){const hp=ctx.createBiquadFilter();hp.type='highpass';hp.frequency.value=380;const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=3200;src.connect(hp);hp.connect(lp);node=lp;}
-        else if(inCar){const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=850;src.connect(lp);node=lp;g.gain.value=(o.vol||1)*.7;}
+        else if(o.mega){const hp=ctx.createBiquadFilter();hp.type='highpass';hp.frequency.value=500;const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=3600;src.connect(hp);hp.connect(lp);node=lp;g.gain.value=(o.vol||1)*(inCar?1.6:2.2);}
+        else if(inCar&&!o.open){const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=850;src.connect(lp);node=lp;g.gain.value=(o.vol||1)*.7;}
         else g.gain.value=(o.vol||1)*1.5;
         const p=ctx.createPanner();p.panningModel='HRTF';p.distanceModel='inverse';p.refDistance=2.5;p.rolloffFactor=1.1;p.maxDistance=60;
         if(p.positionX){p.positionX.value=x;p.positionY.value=y;p.positionZ.value=z;}else p.setPosition(x,y,z);
@@ -4299,6 +4372,120 @@ function updOutsideRadio(){
     if(!OUTFM.on){OUTFM.on=true;try{if(OUTFM.el.duration)OUTFM.el.currentTime=Math.random()*OUTFM.el.duration*.8;}catch(e){}OUTFM.el.play().catch(()=>{OUTFM.on=false;});}}
   else if(OUTFM.on){OUTFM.on=false;OUTFM.el.pause();}
 }
+/* ====================== GAI (traffic police): posts, red lights, speeding, document checks, radar cameras ====================== */
+const GAI={posts:[],cams:[],stop:null,cd:0,lastBox:'',fine:{red:100,speed:150}};
+{const R=rng(5151),used=new Set();
+  while(GAI.posts.length<14){const i=1+Math.floor(R()*(NB-1)),j=1+Math.floor(R()*(NB-1)),k=i+','+j;if(used.has(k))continue;used.add(k);
+    const sx=R()<.5?-1:1,sz=R()<.5?-1:1;
+    GAI.posts.push({i,j,ix:gl(i),iz:gl(j),cx:gl(i)+sx*7.2,cz:gl(j)+sz*24,ch:sz>0?0:Math.PI,ox:gl(i)+sx*10.6,oz:gl(j)+sz*19.5,face:Math.atan2(-sx,-sz),car:null,ped:null,cdT:0,checked:false});}
+  /* radar cameras: on poles beside the middle of road segments */
+  const camMat=new THREE.MeshStandardMaterial({color:0xdadfe6,roughness:.5,metalness:.4}),lens=new THREE.MeshBasicMaterial({color:0x111111}),poleG=new THREE.CylinderGeometry(.09,.11,5.2,8),boxG=new THREE.BoxGeometry(.5,.45,.8),lensG=new THREE.CylinderGeometry(.12,.12,.06,10);
+  const usedC=new Set();
+  while(GAI.cams.length<10){const horiz=R()<.5,i=Math.floor(R()*NB),j=1+Math.floor(R()*(NB-1)),k=(horiz?'h':'v')+i+','+j;if(usedC.has(k))continue;usedC.add(k);
+    const along=gl(i)+PITCH/2,line=gl(j);const x=horiz?along:line+RH+1.4,z=horiz?line+RH+1.4:along;
+    const g=new THREE.Group();const pole=new THREE.Mesh(poleG,camMat);pole.position.y=2.6;const bx=new THREE.Mesh(boxG,camMat);bx.position.set(0,5.1,0);const l=new THREE.Mesh(lensG,lens);l.rotation.x=Math.PI/2;l.position.set(0,5.1,.42);
+    g.add(pole,bx,l);g.position.set(x,hAt(x,z),z);g.rotation.y=horiz?-Math.PI/2:Math.PI;scene.add(g);
+    GAI.cams.push({x:horiz?along:line,z:horiz?line:along,px:x,pz:z,horiz,cdT:0});}
+}
+function gaiSay(cat,p,o){if(!p)return;VOX.say(cat,p.x,p.y+1.6,p.z,Object.assign({key:null,far:140},o||{}));}
+function gaiSpawn(P){
+  const c=makeCar('police',0xf2f2f2,'cop');c.driver=null;c.ai=null;c.gai=true;placeCar(c,P.cx,P.cz,P.ch);CARS.push(c);P.car=c;
+  const p=makePed('cop');p.gai=true;p.post=P;p.x=P.ox;p.z=P.oz;p.y=hAt(p.x,p.z);p.gx=P.ox;p.gz=P.oz;p.face=P.face;p.rot=P.face;p.state='gai';setHumanWeapon(p.h,0);PEDS.push(p);P.ped=p;
+}
+function gaiDespawn(P){
+  if(P.car&&P.car.gai&&P.car.driver===null&&!P.car.dead){const i=CARS.indexOf(P.car);if(i>=0)CARS.splice(i,1);scene.remove(P.car.m.group);}
+  if(P.ped&&!P.ped.dead){P.ped.gone=true;}
+  P.car=null;P.ped=null;
+}
+function gaiPanel(text,buttons){const el=$('gai');el.hidden=false;$('gait').textContent=text;$('gaib').hidden=!buttons;
+  if(buttons&&document.pointerLockElement){ptr.softUnlock=true;document.exitPointerLock();}}
+function gaiClose(){$('gai').hidden=true;$('gaiw').hidden=true;}
+function gaiBegin(P,reason,kmh){
+  if(GAI.stop||GAI.cd>0||!P.ped||P.ped.dead||me.wanted>0)return;
+  GAI.stop={P,reason,kmh:kmh||0,phase:'order',t:0};P.ped.lookMe=true;
+  AU.whistle({x:P.ped.x,y:1.6,z:P.ped.z});setTimeout(()=>gaiSay('gai_stop',P.ped,{mega:true,vol:1.2}),650);
+  const why=reason==='red'?'Qizil chiroqqa o‘tdingiz':reason==='speed'?'Tezlik: '+kmh+' km/soat':'Hujjat tekshiruvi';
+  $('gaiw').hidden=false;$('gaiw').textContent='🚨 GAI: TO‘XTANG! · '+why;
+}
+function gaiFinish(cool){const st=GAI.stop;if(!st)return;if(st.P.ped){st.P.ped.lookMe=false;st.P.ped.gx=st.P.ox;st.P.ped.gz=st.P.oz;}st.P.cdT=cool||60;GAI.stop=null;GAI.cd=20;setTimeout(gaiClose,2600);$('gaiw').hidden=true;$('gaib').hidden=true;}
+function gaiFlee(){
+  const st=GAI.stop;if(!st)return;const P=st.P;gaiClose();
+  if(P.ped)gaiSay('gai_flee',P.ped,{mega:true,vol:1.2});
+  crime(Math.max(2,me.wanted),'GAIdan qochish');
+  /* the inspector jumps in his car and gives chase */
+  if(P.car&&!P.car.dead){const c=P.car;c.gai=false;c.driver='ai';c.ai={d:AXES[0],next:null,speed:24,node:-1,route:null,rt:0,reverse:0};c.siren=true;}
+  if(P.ped){P.ped.gai=false;P.ped.gone=true;}
+  P.car=null;P.ped=null;P.cdT=120;GAI.stop=null;GAI.cd=30;
+  if(netOn)netEmit('feed',{t:myName+' GAIdan qochib ketdi! 🚔'});
+}
+function gaiAnswer(a){
+  const st=GAI.stop;if(!st||st.phase!=='talk')return;$('gaib').hidden=true;
+  if(a==='flee'){gaiFlee();return;}
+  const P=st.P,c=me.car,p=P.ped,fine=GAI.fine[st.reason]||0;
+  const say=(cat,txt,delay)=>setTimeout(()=>{if(GAI.stop===st||!GAI.stop){gaiSay(cat,p,{open:true});if(txt)$('gait').textContent=txt;}},delay||0);
+  if(a==='docs'){
+    if(c&&c.stolen){say('gai_stolen','“Bu mashina qidiruvda! Mashinadan tushing!” — mashina o‘g‘irlangan ekan.');st.phase='done';
+      setTimeout(()=>{if(p){p.gai=false;}crime(Math.max(2,me.wanted),'O‘g‘irlangan mashina');gaiClose();P.car&&(P.car.gai=false);P.car=null;P.ped=null;P.cdT=120;GAI.stop=null;GAI.cd=30;},2600);return;}
+    if(fine){say(st.reason==='red'?'gai_red':'gai_speed',st.reason==='red'?'“Siz qizil chiroqqa o‘tdingiz.”':'“Tezlikni oshirdingiz: '+st.kmh+' km/soat.”');
+      say('gai_fine','Jarima: $'+fine+'. “Keyingi safar ehtiyot bo‘ling.”',3400);setTimeout(()=>{me.money=Math.max(0,me.money-fine);AU.cash&&AU.cash();},3400);st.phase='done';setTimeout(()=>gaiFinish(70),3600);}
+    else{say('gai_ok','“Hujjatlaringiz joyida. Yo‘lingiz ochiq, oq yo‘l!”');st.phase='done';me.money+=0;setTimeout(()=>gaiFinish(90),900);}
+  }else if(a==='sorry'){
+    if(!fine){say('gai_ok','“Hammasi tartibda. Ehtiyot bo‘lib haydang.”');st.phase='done';setTimeout(()=>gaiFinish(90),900);}
+    else if(Math.random()<.42){say('gai_warn','“Mayli, bu safar ogohlantirish bilan cheklanamiz.” — jarimasiz!');st.phase='done';setTimeout(()=>gaiFinish(70),900);}
+    else{say('gai_nosorry','“Uzr so‘rash bilan ish bitmaydi.” Jarima: $'+fine);setTimeout(()=>{me.money=Math.max(0,me.money-fine);},1500);st.phase='done';setTimeout(()=>gaiFinish(70),1700);}
+  }
+}
+$('gaib').querySelectorAll('button').forEach(b=>b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();gaiAnswer(b.dataset.a);}));
+addEventListener('keydown',e=>{if(!GAI.stop||GAI.stop.phase!=='talk'||S.chat)return;const m={Digit1:'docs',Digit2:'sorry',Digit3:'flee',Numpad1:'docs',Numpad2:'sorry',Numpad3:'flee'}[e.code];if(m){e.preventDefault();gaiAnswer(m);}});
+function updGAI(dt){
+  GAI.cd=Math.max(0,GAI.cd-dt);
+  /* keep posts around the player populated */
+  for(const P of GAI.posts){P.cdT=Math.max(0,P.cdT-dt);const d=Math.hypot(P.ix-me.x,P.iz-me.z);
+    if(!P.car&&!P.ped&&d<150&&d>45&&P.cdT<60&&me.wanted===0)gaiSpawn(P);
+    else if((P.car||P.ped)&&d>230&&(!GAI.stop||GAI.stop.P!==P))gaiDespawn(P);
+    if(P.ped&&P.ped.dead){P.ped=null;}
+    if(d>60)P.checked=false;}
+  const c=me.car;
+  if(GAI.stop){
+    const st=GAI.stop,P=st.P,p=P.ped;st.t+=dt;
+    if(!p||p.dead||me.wanted>0){gaiClose();GAI.stop=null;return;}
+    if(!c){gaiClose();if(p){p.lookMe=false;p.gx=P.ox;p.gz=P.oz;}GAI.stop=null;GAI.cd=10;return;}
+    const dist=Math.hypot(c.x-p.x,c.z-p.z);
+    if(st.phase==='order'){
+      $('gaiw').textContent=(c.spd<1.5?'🚨 GAI inspektori kelyapti...':'🚨 GAI: TO‘XTANG! ('+Math.max(0,Math.ceil(12-st.t))+')');
+      if(c.spd<1.5){st.phase='approach';$('gaiw').textContent='🚨 GAI inspektori kelyapti...';}
+      else if(st.t>12||dist>110){gaiFlee();return;}
+    }else if(st.phase==='approach'){
+      const sx=Math.cos(c.h),sz=-Math.sin(c.h);p.gx=c.x+sx*(c.T.W/2+.9);p.gz=c.z+sz*(c.T.W/2+.9);
+      if(c.spd>4){gaiFlee();return;}
+      if(Math.hypot(p.x-p.gx,p.z-p.gz)<.6){st.phase='talk';$('gaiw').hidden=true;gaiSay('gai_docs',p,{open:true});
+        const why=st.reason==='red'?' (qizil chiroq)':st.reason==='speed'?' ('+st.kmh+' km/soat)':'';
+        gaiPanel('“Assalomu alaykum. Yo‘l harakati xavfsizligi xizmati. Hujjatlaringizni ko‘rsating.”'+why,true);}
+      if(st.t>40){gaiClose();gaiFinish(60);}
+    }else if(st.phase==='talk'){
+      const sx=Math.cos(c.h),sz=-Math.sin(c.h);p.gx=c.x+sx*(c.T.W/2+.9);p.gz=c.z+sz*(c.T.W/2+.9);
+      if(c.spd>4){gaiFlee();return;}
+    }
+    return;
+  }
+  if(!c||c.dead||me.wanted>0||me.interior)return;
+  const kmh=Math.round(c.spd*3.6);
+  /* radar cameras */
+  for(const C of GAI.cams){C.cdT=Math.max(0,C.cdT-dt);if(C.cdT>0)continue;const d=Math.hypot(C.x-c.x,C.z-c.z);
+    if(d<13&&kmh>85){C.cdT=12;const f=50+Math.round((kmh-85)/10)*10;me.money=Math.max(0,me.money-f);const fl=$('flash');fl.style.transition='none';fl.style.opacity=.85;requestAnimationFrame(()=>{fl.style.transition='opacity .6s';fl.style.opacity=0;});
+      AU.ping(1760);toast('📸 Radar: '+kmh+' km/soat · jarima $'+f);VOX.say('gai_radar',0,0,0,{cabin:true,gcd:'radar',gcdT:4});if(netOn)netEmit('feed',{t:myName+' radarga tushdi: '+kmh+' km/soat 📸'});}}
+  /* red light: entering an intersection box against a red */
+  const i=clamp(Math.round((c.x-ORG)/PITCH),0,NB),j=clamp(Math.round((c.z-ORG)/PITCH),0,NB),inBox=Math.abs(c.x-gl(i))<RH-1&&Math.abs(c.z-gl(j))<RH-1,key=inBox?i+','+j:'';
+  let viol=null;
+  if(inBox&&key!==GAI.lastBox&&c.spd>5){const axis=Math.abs(c.vx)>Math.abs(c.vz)?0:1;if(lightGreen(axis)===0)viol='red';}
+  GAI.lastBox=key;
+  if(!viol&&kmh>95)viol='speed';
+  let best=null,bd=1e9;for(const P of GAI.posts){if(!P.ped||P.ped.dead||P.cdT>0)continue;const d=Math.hypot(P.ped.x-c.x,P.ped.z-c.z);if(d<bd){bd=d;best=P;}}
+  if(!best)return;
+  if(viol&&bd<(viol==='red'?70:55)){gaiBegin(best,viol,kmh);return;}
+  /* random document check when you drive past a post */
+  if(bd<26&&!best.checked){best.checked=true;if(Math.random()<.3&&c.spd<20)gaiBegin(best,'check',kmh);}
+}
 /* reklama e'lonlari, mashina musiqasida raqs */
 const AD_OF={cafe:'ad_samsa',market:'ad_non',spray:'ad_auto'};
 function updFun(dt){
@@ -4330,7 +4517,7 @@ function onJack(m){
 function onJackOk(m){
   const d=m.data;if(m.isMe||!d||!myPeer||d.to!==myPeer||!jackPend||jackPend.id!==m.peer)return;jackPend=null;
   if(me.car||me.dead||!CST[d.cs]||![d.x,d.y,d.z,d.h].every(Number.isFinite)||dist2(d.x,d.z,me.x,me.z)>15*15)return;
-  const c=makeCar(d.cs,(d.cc|0)||0x888888,d.cs==='police'?'cop':'civ');placeCar(c,d.x,d.z,d.h);c.y=d.y;c.hp=clamp(+d.hp||c.T.hp,1,c.T.hp);CARS.push(c);
+  const c=makeCar(d.cs,(d.cc|0)||0x888888,d.cs==='police'?'cop':'civ');placeCar(c,d.x,d.z,d.h);c.y=d.y;c.hp=clamp(+d.hp||c.T.hp,1,c.T.hp);c.stolen=true;CARS.push(c);
   enterCar(c);crime(Math.max(1,me.wanted),'Mashina o‘g‘irlash');
 }
 function openChat(mode){const c=$('chatin');S.chatMode=mode||'chat';c.placeholder=S.chatMode==='tag'?'Devor yoki yerga yozuv (24 belgi) va Enter':'Xabar yozing va Enter bosing';c.style.display='block';S.chat=true;if(document.pointerLockElement)document.exitPointerLock();c.value='';c.focus();}
@@ -4505,7 +4692,7 @@ function frame(now){
     sun.target.position.set(Math.round(camera.position.x),0,Math.round(camera.position.z));
     const sd=skyU.sunDir.value;sun.position.copy(sun.target.position).addScaledVector(sd,160);moonL.position.copy(sun.target.position).addScaledVector(sd,-160);moonL.target.position.copy(sun.target.position);moonL.target.updateMatrixWorld();
     hudAcc+=dt;if(play&&hudAcc>=.033){updHUD(hudAcc);hudAcc=0;}
-    flushPaint(dt);VOX.listen();updObjMark();updDyn(dt);updMusic();updOutsideRadio();updStreetProps(dt);updFps(dt);if(play)AU.life&&AU.life(dt);if(play){updCoins(dt);updFun(dt);}
+    flushPaint(dt);VOX.listen();updObjMark();updDyn(dt);updMusic();updOutsideRadio();if(play&&S.state==='play'&&!S.paused)updGAI(dt);updStreetProps(dt);updFps(dt);if(play)AU.life&&AU.life(dt);if(play){updCoins(dt);updFun(dt);}
     AU.update(dt,!!me.car,me.car?(EngineAudio.ready&&EngineAudio.playerRpm?EngineAudio.playerRpm:900+((me.car.spd/me.car.T.vmax*5.5)%1)*.75*5600+.25*5600):900,me.car?inputs().thr:0,me.car&&me.car.slip>.2&&me.car.spd>9?me.car.slip*2:0,(()=>{let m=1e9;if(me.wanted>0)for(const c of CARS)if(c.kind==='cop'&&c.siren&&!c.dead){const d=Math.hypot(c.x-me.x,c.z-me.z);if(d<m)m=d;}m=Math.min(m,ghostCopDist());return m<1e9?clamp(1-m/160,0,1):0;})(),true);
     EngineAudio.update(dt);updHeadlights();
   }
@@ -4572,7 +4759,7 @@ async function loadFreeRealAssets(){
   return REAL_ASSETS;
 }
 
-window.__game={MUSIC,DYN,jackRemote,computePrompt,startTalk,stopTalk,isTalking:()=>talking,makeRealHuman,buildRealCarModel,realAssets:REAL_ASSETS,renderer,updPed,copCar,carVisual,scare,damagePed,makePed,voiceCats:Object.keys(VOXF),trafficTarget,pedTarget:SMOKE_TEST_MODE?8:76,productionTrafficTarget:42,productionParkedTarget:68,productionPedTarget:76,playEmote,COINS,RAMPS,rampH,stepCar:null,VOX,EngineAudio,gRecs,openPaint,AU,dotMesh,COL,rayWall,selectWeapon,doTag,gcount:()=>gN,S,me,CARS,PEDS,SPECIALS,K,ptr,startRace:null,enterShop,leaveShop,enterCar,exitCar,crime,hurtMe,act,REMOTE,syncPeers,rayWorld,spawnCopsAt,NIGHT,openShop,startRob,fireWeapon,cam,OBJS};
+window.__game={AD_SPOTS,GAI,gaiAnswer,MUSIC,DYN,jackRemote,computePrompt,startTalk,stopTalk,isTalking:()=>talking,makeRealHuman,buildRealCarModel,realAssets:REAL_ASSETS,renderer,updPed,copCar,carVisual,scare,damagePed,makePed,voiceCats:Object.keys(VOXF),trafficTarget,pedTarget:SMOKE_TEST_MODE?8:76,productionTrafficTarget:42,productionParkedTarget:68,productionPedTarget:76,playEmote,COINS,RAMPS,rampH,stepCar:null,VOX,EngineAudio,gRecs,openPaint,AU,dotMesh,COL,rayWall,selectWeapon,doTag,gcount:()=>gN,S,me,CARS,PEDS,SPECIALS,K,ptr,startRace:null,enterShop,leaveShop,enterCar,exitCar,crime,hurtMe,act,REMOTE,syncPeers,rayWorld,spawnCopsAt,NIGHT,openShop,startRob,fireWeapon,cam,OBJS};
 window.__realAssetsPromise=loadFreeRealAssets().catch(error=>{
   REAL_ASSETS.error=String(error&&error.message||error);REAL_ASSETS.loading=false;
   window.__realAssetError=REAL_ASSETS.error;console.error('Free GLB asset load failed:',error);
