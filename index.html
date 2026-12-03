@@ -366,6 +366,7 @@ button{cursor:pointer}
 #tG{right:calc(var(--gr) + 8px);bottom:36px;width:84px;height:84px;background:rgba(111,224,122,.4)}
 #tB{right:calc(var(--gr) + 100px);bottom:30px}
 #tH{right:calc(var(--gr) + 84px);bottom:100px}
+#tR{right:calc(var(--gr) + 8px);bottom:208px;width:56px;height:56px;font-size:11px;background:rgba(191,90,242,.45)}
 #tC{right:calc(var(--gr) + 70px);bottom:208px;width:52px;height:52px;background:rgba(63,217,196,.45);font-size:12px}
 .tb.sm{width:44px;height:44px;font-size:16px;border-radius:12px;top:calc(env(safe-area-inset-top,0px) + 44px)}
 #tP{left:50%;margin-left:-50px}#tK{left:50%;margin-left:6px}
@@ -689,6 +690,7 @@ button{cursor:pointer}
     <button class="tb" id="tG" data-k="gas" hidden>GAZ</button>
     <button class="tb" id="tB" data-k="brake" hidden>TORMOZ</button>
     <button class="tb" id="tH" data-k="hand" hidden>DRIFT</button>
+    <button class="tb" id="tR" data-k="radio" hidden>RADIO</button>
   </div>
 
   <div id="menu">
@@ -2659,7 +2661,7 @@ const AU={ctx:null,on:false,station:0,
   kick(t,v){const c=this.ctx,o=c.createOscillator(),g=c.createGain();o.frequency.setValueAtTime(130,t);o.frequency.exponentialRampToValueAtTime(40,t+.14);g.gain.setValueAtTime(v||.9,t);g.gain.exponentialRampToValueAtTime(.001,t+.22);o.connect(g);g.connect(this.mus);o.start(t);o.stop(t+.25);},
   sched(){
     if(!this.ctx||this.ctx.state!=='running'||S.paused)return;
-    const c=this.ctx,st=this.station;this.mus.gain.setTargetAtTime(st>0&&S.sound?.2:0,c.currentTime,.1);
+    const c=this.ctx,st=this.station;this.mus.gain.setTargetAtTime(st>0&&st<4&&S.sound?.2:0,c.currentTime,.1);
     const bpm=[0,112,84,126][st]||112,spb=60/bpm/4;
     while(this.next<c.currentTime+.18){
       const k=this.step,t=this.next;
@@ -3060,7 +3062,7 @@ function explodeCar(c,byMe){
 function enterCar(c){
   if(c.dead||c.remote||me.car)return;
   if(c.driver==='ai'||c.driver==='cop'){const p=pedFromCar(c);if(c.kind==='cop')crime(Math.max(2,me.wanted),'Politsiya mashinasini o‘g‘irlash');else crime(Math.max(1,me.wanted),'Mashina o‘g‘irlash');}
-  c.driver='player';setRealCarShadow(c,true);c.ai=null;me.car=c;me.hum.g.visible=false;me.invuln=.3;
+  c.driver='player';setRealCarShadow(c,true);c.ai=null;me.car=c;if(MUSIC.list.length)AU.station=4;me.hum.g.visible=false;me.invuln=.3;
   c.m.beam.visible=true;objEvent('car');
   netPresenceDirty=true;
 }
@@ -3772,7 +3774,7 @@ function updHUD(dt){
   setH('stars',st);$('stars').classList.toggle('flash',me.wanted>0&&me.search);
   const w=WEAP[me.wi];setT('wname',w.n);setT('wammo',w.spray?(isTouch?'':'Rang: Z, Yozuv: Y'):w.melee?'':(me.mag[me.wi]+' / '+me.res[me.wi]+(me.reloadT>0?'  ...':'')));$('wammo').style.color=w.spray?hex6(S.paintHex):'';
   const car=me.car;$('carp').hidden=!car;
-  if(car){setH('spd',Math.round(car.spd*3.6)+'<small>KM/H</small>');$('carhp').firstElementChild.style.transform='scaleX('+clamp(car.hp/car.T.hp,0,1).toFixed(3)+')';setT('radio',['RADIO: O‘CHIQ','NEON FM','LO-FI SHAHAR','BASS TOSHKENT'][AU.station]);}
+  if(car){setH('spd',Math.round(car.spd*3.6)+'<small>KM/H</small>');$('carhp').firstElementChild.style.transform='scaleX('+clamp(car.hp/car.T.hp,0,1).toFixed(3)+')';setT('radio',['RADIO: O‘CHIQ','NEON FM','LO-FI SHAHAR','BASS TOSHKENT','QIROL FM ♪'][AU.station]||'');}
   $('weap').hidden=!!car;
   $('cross').hidden=!!car||me.dead||(!me.aim&&me.wi===0)||!(ptr.locked||ptr.noLock||isTouch);
   const pr=computePrompt();const pe=$('prompt');
@@ -4122,6 +4124,19 @@ function updCoins(dt){
   }
   if(nd<38){pingT-=dt;if(pingT<=0){AU.ping(820+(1-nd/38)*900);pingT=clamp(nd/38,.14,1)*1.15;}}
 }
+/* QIROL FM: the game owner's own songs (assets/music/list.json lists the mp3 files). Plays only inside a car;
+   switching on whenever you get into a car while songs are available. */
+const MUSIC={list:[],i:0,el:null,on:false};
+fetch('assets/music/list.json').then(r=>r.ok?r.json():[]).then(a=>{if(Array.isArray(a))MUSIC.list=a.filter(n=>typeof n==='string'&&/\.(mp3|m4a|ogg)$/i.test(n));}).catch(()=>{})
+  .then(()=>{if(!MUSIC.list.length)return fetch('assets/music/qoshiq.mp3',{method:'HEAD'}).then(r=>{if(r.ok)MUSIC.list=['qoshiq.mp3'];});}).catch(()=>{});
+function musicStations(){return MUSIC.list.length?5:4;}
+function updMusic(){
+  const want=!!(me.car&&AU.station===4&&MUSIC.list.length&&S.sound&&!S.paused&&S.state==='play'&&!document.hidden);
+  if(want&&!MUSIC.el){MUSIC.el=new Audio();MUSIC.el.preload='auto';MUSIC.el.volume=.75;MUSIC.el.addEventListener('ended',()=>{MUSIC.i=(MUSIC.i+1)%MUSIC.list.length;MUSIC.el.src='assets/music/'+encodeURIComponent(MUSIC.list[MUSIC.i]);MUSIC.el.play().catch(()=>{});});
+    MUSIC.el.src='assets/music/'+encodeURIComponent(MUSIC.list[MUSIC.i]);}
+  if(want&&!MUSIC.on){MUSIC.on=true;MUSIC.el.play().catch(()=>{MUSIC.on=false;});}
+  else if(!want&&MUSIC.on){MUSIC.on=false;MUSIC.el.pause();}
+}
 /* reklama e'lonlari, mashina musiqasida raqs */
 function updFun(dt){
   me.adT=(me.adT===undefined?rnd(35,60):me.adT)-dt;
@@ -4157,7 +4172,7 @@ addEventListener('keydown',e=>{
   if(e.code==='KeyZ'&&me.wi===4&&!me.car){e.preventDefault();openPaint();}
   if(EMKEY[e.code]&&!me.car){playEmote(EMKEY[e.code]);}
   if(e.code==='KeyY'&&me.wi===4&&!me.car&&!me.interior){e.preventDefault();openChat('tag');}
-  if(e.code==='KeyQ'&&me.car){AU.station=(AU.station+1)%4;}
+  if(e.code==='KeyQ'&&me.car){AU.station=(AU.station+1)%musicStations();}
   if(e.code==='KeyC'&&me.car){cam.mode=(cam.mode+1)%3;cam.snap=true;}
   if(e.code==='KeyH'&&me.car){AU.horn();for(const p of PEDS)if(p.kind==='civ'&&!p.dead&&dist2(p.x,p.z,me.car.x,me.car.z)<180&&Math.abs(wrapPi(Math.atan2(p.x-me.car.x,p.z-me.car.z)-me.car.h))<.72){p.state='flee';p.t=0;p.fx=Math.sin(me.car.h);p.fz=Math.cos(me.car.h);voxSay('civ_flee',p.x,p.y+1.6,p.z,{key:p,gcd:'horn-reaction',gcdT:3.5,vol:.8});}}
   if(e.code==='KeyT'){e.preventDefault();openChat();}
@@ -4202,12 +4217,12 @@ if(isTouch){
   document.querySelectorAll('#touch .tb').forEach(b=>{
     const k=b.dataset.k;
     const on=e=>{e.preventDefault();b.classList.add('on');try{b.setPointerCapture(e.pointerId);}catch(x){}
-      if(k==='emote'){$('emw').hidden=!$('emw').hidden;return;}if(k==='pause'){setPause(true);return;}if(k==='chat'){$('emw').hidden=true;openChat(me.wi===4&&!me.car?'tag':'chat');return;}if(k==='mic'){startTalk();return;}if(k==='paint'){openPaint();return;}if(k==='act')act();else if(k==='weap'){let n=me.wi;for(let t=0;t<5;t++){n=(n+1)%5;if(me.own[n]){selectWeapon(n);break;}}}else if(k==='jump')TC.jump=true;else TC[k==='hand'?'hand':k]=true;};
-    const off=e=>{b.classList.remove('on');if(k==='paint'||k==='emote'||k==='pause'||k==='chat')return;if(k==='mic'){stopTalk();return;}if(k!=='act'&&k!=='weap'&&k!=='jump')TC[k==='hand'?'hand':k]=false;};
+      if(k==='emote'){$('emw').hidden=!$('emw').hidden;return;}if(k==='pause'){setPause(true);return;}if(k==='radio'){if(me.car)AU.station=(AU.station+1)%musicStations();return;}if(k==='chat'){$('emw').hidden=true;openChat(me.wi===4&&!me.car?'tag':'chat');return;}if(k==='mic'){startTalk();return;}if(k==='paint'){openPaint();return;}if(k==='act')act();else if(k==='weap'){let n=me.wi;for(let t=0;t<5;t++){n=(n+1)%5;if(me.own[n]){selectWeapon(n);break;}}}else if(k==='jump')TC.jump=true;else TC[k==='hand'?'hand':k]=true;};
+    const off=e=>{b.classList.remove('on');if(k==='paint'||k==='emote'||k==='pause'||k==='chat'||k==='radio')return;if(k==='mic'){stopTalk();return;}if(k!=='act'&&k!=='weap'&&k!=='jump')TC[k==='hand'?'hand':k]=false;};
     b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);
   });
 }
-function updTouchMode(){if(!isTouch)return;$('tV').hidden=!((dict||S.p2p)&&S.mic);$('tC').hidden=!(me.wi===4&&!me.car);$('tM').hidden=!!me.car;if(me.car)$('emw').hidden=true;const c=!!me.car;['tG','tB','tH'].forEach(i=>$(i).hidden=!c);['tF','tJ','tS','tW'].forEach(i=>$(i).hidden=c);}
+function updTouchMode(){if(!isTouch)return;$('tV').hidden=!((dict||S.p2p)&&S.mic);$('tC').hidden=!(me.wi===4&&!me.car);$('tM').hidden=!!me.car;if(me.car)$('emw').hidden=true;const c=!!me.car;['tG','tB','tH','tR'].forEach(i=>$(i).hidden=!c);['tF','tJ','tS','tW'].forEach(i=>$(i).hidden=c);}
 /* menu / pause */
 function setPause(p){
   if(S.state!=='play')return;S.paused=p;$('pause').hidden=!p;
@@ -4289,7 +4304,7 @@ function frame(now){
     sun.target.position.set(Math.round(camera.position.x),0,Math.round(camera.position.z));
     const sd=skyU.sunDir.value;sun.position.copy(sun.target.position).addScaledVector(sd,160);moonL.position.copy(sun.target.position).addScaledVector(sd,-160);moonL.target.position.copy(sun.target.position);moonL.target.updateMatrixWorld();
     hudAcc+=dt;if(play&&hudAcc>=.033){updHUD(hudAcc);hudAcc=0;}
-    flushPaint(dt);VOX.listen();updObjMark();updDyn(dt);updStreetProps(dt);updFps(dt);if(play)AU.life&&AU.life(dt);if(play){updCoins(dt);updFun(dt);}
+    flushPaint(dt);VOX.listen();updObjMark();updDyn(dt);updMusic();updStreetProps(dt);updFps(dt);if(play)AU.life&&AU.life(dt);if(play){updCoins(dt);updFun(dt);}
     AU.update(dt,!!me.car,me.car?900+((me.car.spd/me.car.T.vmax*5.5)%1)*.75*5600+.25*5600:900,me.car?inputs().thr:0,me.car&&me.car.slip>.2&&me.car.spd>9?me.car.slip*2:0,(()=>{let m=1e9;if(me.wanted>0)for(const c of CARS)if(c.kind==='cop'&&c.siren&&!c.dead){const d=Math.hypot(c.x-me.x,c.z-me.z);if(d<m)m=d;}return m<1e9?clamp(1-m/160,0,1):0;})(),true);
     EngineAudio.update(dt);updHeadlights();
   }
@@ -4356,7 +4371,7 @@ async function loadFreeRealAssets(){
   return REAL_ASSETS;
 }
 
-window.__game={DYN,makeRealHuman,buildRealCarModel,realAssets:REAL_ASSETS,renderer,updPed,copCar,carVisual,scare,damagePed,makePed,voiceCats:Object.keys(VOXF),trafficTarget,pedTarget:SMOKE_TEST_MODE?8:76,productionTrafficTarget:42,productionParkedTarget:68,productionPedTarget:76,playEmote,COINS,RAMPS,rampH,stepCar:null,VOX,EngineAudio,gRecs,openPaint,AU,dotMesh,COL,rayWall,selectWeapon,doTag,gcount:()=>gN,S,me,CARS,PEDS,SPECIALS,K,ptr,startRace:null,enterShop,leaveShop,enterCar,exitCar,crime,hurtMe,act,REMOTE,syncPeers,rayWorld,spawnCopsAt,NIGHT,openShop,startRob,fireWeapon,cam,OBJS};
+window.__game={MUSIC,DYN,makeRealHuman,buildRealCarModel,realAssets:REAL_ASSETS,renderer,updPed,copCar,carVisual,scare,damagePed,makePed,voiceCats:Object.keys(VOXF),trafficTarget,pedTarget:SMOKE_TEST_MODE?8:76,productionTrafficTarget:42,productionParkedTarget:68,productionPedTarget:76,playEmote,COINS,RAMPS,rampH,stepCar:null,VOX,EngineAudio,gRecs,openPaint,AU,dotMesh,COL,rayWall,selectWeapon,doTag,gcount:()=>gN,S,me,CARS,PEDS,SPECIALS,K,ptr,startRace:null,enterShop,leaveShop,enterCar,exitCar,crime,hurtMe,act,REMOTE,syncPeers,rayWorld,spawnCopsAt,NIGHT,openShop,startRob,fireWeapon,cam,OBJS};
 window.__realAssetsPromise=loadFreeRealAssets().catch(error=>{
   REAL_ASSETS.error=String(error&&error.message||error);REAL_ASSETS.loading=false;
   window.__realAssetError=REAL_ASSETS.error;console.error('Free GLB asset load failed:',error);
