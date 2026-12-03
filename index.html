@@ -4240,7 +4240,7 @@ const _gc=new THREE.Color();
 const hexOf=c=>(c>=0&&c<16)?PAINT[c]:c; /* eski saqlangan format: indeks */
 /* one dot per small spot: spraying the same place again repaints that dot instead of piling new ones on top
    (keeps the cell's room for new art and stops layers of overdraw from slowing phones down) */
-const gIdx=new Map(),GQ=.06;
+const gIdx=new Map(),GQ=.028;
 function addDot(x,y,z,f,hex,s,dedupe){
   const key=f+':'+Math.round(x/GQ)+','+Math.round(y/GQ)+','+Math.round(z/GQ);
   const C=gCell(x,z);let i;const was=gIdx.get(key);
@@ -4285,7 +4285,7 @@ function rayPaint(maxT){
   return g&&(!w||g.t<w.t)?g:w;
 }
 function sprayTick(dt){
-  me.sprayT=(me.sprayT||0)-dt;if(me.sprayT>0)return;me.sprayT=.025;
+  me.sprayT=(me.sprayT||0)-dt;if(me.sprayT>0)return;me.sprayT=.018;
   const h=rayPaint(9);
   const col=rgb(S.paintHex),B=S.brush;
   const mx=me.x+Math.sin(me.h)*.6,my=me.y+1.35,mz=me.z+Math.cos(me.h)*.6;
@@ -4293,8 +4293,9 @@ function sprayTick(dt){
   me.hissT=(me.hissT||0)-.025;if(me.hissT<=0){me.hissT=.14;if(AU.ctx&&S.sound)AU.nhit(AU.ctx.currentTime,.1,.06,6500,'highpass');}
   if(!h)return;
   const tx=-h.nz,tz=h.nx;
-  for(let k=0;k<2;k++){
-    const a=Math.random()*TAU,r=Math.random()*.18*B,s=(.1+Math.random()*.08)*B;let px,py,pz;
+  /* thinner, cleaner line: small dots close to the aim point */
+  for(let k=0;k<3;k++){
+    const a=Math.random()*TAU,r=Math.sqrt(Math.random())*.075*B,s=(.05+Math.random()*.025)*B;let px,py,pz;
     if(h.f===4){px=h.px+Math.cos(a)*r;pz=h.pz+Math.sin(a)*r;py=h.py;}
     else{px=h.px+tx*Math.cos(a)*r;pz=h.pz+tz*Math.cos(a)*r;py=Math.max(.25,h.py+Math.sin(a)*r);}
     addDot(px,py,pz,h.f,S.paintHex,s);netDots.push(Math.round(px*100),Math.round(py*100),Math.round(pz*100),h.f,S.paintHex,Math.round(s*100));
@@ -4315,7 +4316,7 @@ if(window.P2PGraf){
 function flushPaint(dt){
   if(gSyncQ&&netOn){gSyncT-=dt;if(gSyncT<=0){gSyncT=.12;const m=gSyncQ.shift();if(m)netEmit(m[0],m[1]);if(!gSyncQ.length)gSyncQ=null;}}
   netDotT-=dt;if(netDotT>0||!netDots.length)return;netDotT=.25;
-  const part=netDots.splice(0,300);if(netOn)netEmit('paint',{d:part});if(window.P2PGraf)window.P2PGraf.send('paint',{d:part});
+  const part=netDots.splice(0,300);if(GS.upD.length<60000)GS.upD.push(...part);if(netOn)netEmit('paint',{d:part});if(window.P2PGraf)window.P2PGraf.send('paint',{d:part});
 }
 function remotePaint(d){
   const n=Math.min(Math.floor(d.length/6),320);
@@ -4367,7 +4368,7 @@ function doTag(text){
   const yaw=h.f===4?Math.atan2(-camDir.x,-camDir.z):0;
   stampText(text,S.paintHex,h.px,h.py,h.pz,h.f,S.brush,false,yaw);
   const tg={t:text,c:S.paintHex,x:Math.round(h.px*100),y:Math.round(h.py*100),z:Math.round(h.pz*100),f:h.f,b:+S.brush.toFixed(2),r:+yaw.toFixed(3)};
-  if(netOn)netEmit('tag',tg);if(window.P2PGraf)window.P2PGraf.send('tag',tg);
+  if(GS.upT.length<200)GS.upT.push(tg);if(netOn)netEmit('tag',tg);if(window.P2PGraf)window.P2PGraf.send('tag',tg);
 }
 function remoteTag(d){
   if(typeof d.t!=='string')return;const x=d.x/100,y=d.y/100,z=d.z/100,f=d.f|0,c=d.c|0;
@@ -4393,7 +4394,37 @@ setInterval(()=>{if(gDirty){gDirty=false;saveGraffiti();}},15000);
 addEventListener('pagehide',()=>{if(gDirty)saveGraffiti();});
 function updGrafLight(){const b=.5+.5*NIGHT.day;dotMat.color.setScalar(b);stamps.forEach(m=>m.material.color.setScalar(b));}
 setInterval(updGrafLight,1000);
-loadGraffiti();window.__remotePaint=remotePaint;window.__remoteTag=remoteTag;window.__saveGraf=saveGraffiti;
+loadGraffiti();
+/* ====================== GRAFFITI SERVER: every dot and tag kept for good, for everyone ======================
+   Cells near you are loaded from the server; new art from anyone arrives through /changes; your own art is uploaded.
+   Without the server the game still works as before (local save + sharing between players). */
+const GSRV=(()=>{const q=new URLSearchParams(location.search).get('gsrv');return q&&/^http:\/\/127\.0\.0\.1:\d+$/.test(q)?q:'https://148-135-209-79.sslip.io';})();
+const GS={loaded:new Set(),pending:new Set(),since:-1,boot:0,upD:[],upT:[],failT:0,pollT:0,upT_:0,busyC:false,busyU:false};
+function gsFetch(path,opt){return fetch(GSRV+path,Object.assign({cache:'no-store',mode:'cors'},opt||{})).then(r=>{if(!r.ok)throw new Error('http '+r.status);return r.json();});}
+function gsApply(d,t){
+  if(Array.isArray(d))for(let k=0;k+5<d.length;k+=6){const x=d[k]/100,y=d[k+1]/100,z=d[k+2]/100,f=d[k+3]|0,c=d[k+4]|0,sz=d[k+5]/100;
+    if([x,y,z,sz].every(Number.isFinite)&&f>=0&&f<5&&c>=16&&c<=0xffffff&&sz>=.02&&sz<=.6&&grafOk(x,y,z))addDot(x,y,z,f,c,sz,true);}
+  if(Array.isArray(t))for(const r of t){if(Array.isArray(r)&&r.length>=8&&typeof r[0]==='string'&&[r[1],r[2],r[3],r[4],r[5]].every(Number.isFinite))stampText(r[0],r[1]|0,r[2],r[3],r[4],r[5]|0,r[6],'srv',r[7]);}
+}
+function gsFail(){GS.failT=performance.now()+20000;}
+setInterval(()=>{
+  if(document.hidden||performance.now()<GS.failT||S.state!=='play')return;
+  const px=me.car?me.car.x:me.x,pz=me.car?me.car.z:me.z;
+  /* 1) load the cells around me (nearest first) */
+  if(!GS.busyC&&!me.interior){const ci=Math.floor(px/GCELL),cj=Math.floor(pz/GCELL);let best=null,bd=1e9;
+    for(let i=ci-3;i<=ci+3;i++)for(let j=cj-3;j<=cj+3;j++){const k=i+','+j;if(GS.loaded.has(k))continue;const d=Math.hypot((i+.5)*GCELL-px,(j+.5)*GCELL-pz);if(d<200&&d<bd){bd=d;best=[i,j,k];}}
+    if(best){GS.busyC=true;gsFetch('/cell?i='+best[0]+'&j='+best[1]).then(o=>{GS.loaded.add(best[2]);gsApply(o.d,o.t);}).catch(gsFail).finally(()=>{GS.busyC=false;});}}
+  /* 2) new art from everybody */
+  GS.pollT-=1;if(GS.pollT<=0){GS.pollT=3;
+    gsFetch('/changes?since='+GS.since).then(o=>{
+      if(GS.boot&&o.boot!==GS.boot)GS.loaded.clear();GS.boot=o.boot;
+      if(GS.since>=0&&!o.reset)gsApply(o.d,o.t);else if(o.reset)GS.loaded.clear();
+      GS.since=o.seq|0;}).catch(gsFail);}
+  /* 3) upload what I painted */
+  if(!GS.busyU&&(GS.upD.length||GS.upT.length)){GS.busyU=true;const d=GS.upD.splice(0,12000),t=GS.upT.splice(0,20);
+    gsFetch('/add',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({d,t})}).catch(()=>{if(GS.upD.length<60000){GS.upD.unshift(...d);GS.upT.unshift(...t);}gsFail();}).finally(()=>{GS.busyU=false;});}
+},1000);
+window.__remotePaint=remotePaint;window.__remoteTag=remoteTag;window.__saveGraf=saveGraffiti;
 /* sprey paneli: istalgan rang, qalinlik, yozuv */
 const hex6=n=>'#'+n.toString(16).padStart(6,'0');
 function openPaint(){
@@ -5103,7 +5134,7 @@ async function loadFreeRealAssets(){
   return REAL_ASSETS;
 }
 
-window.__game={GC,STREC,gAllRecs,myPeerId:()=>myPeer,NETC,HAIL,softNow,softArrest,TAXI,taxiToggle,AD_SPOTS,GAI,gaiAnswer,MUSIC,DYN,jackRemote,computePrompt,startTalk,stopTalk,isTalking:()=>talking,makeRealHuman,buildRealCarModel,realAssets:REAL_ASSETS,renderer,updPed,copCar,carVisual,scare,damagePed,makePed,voiceCats:Object.keys(VOXF),trafficTarget,pedTarget:SMOKE_TEST_MODE?8:76,productionTrafficTarget:42,productionParkedTarget:68,productionPedTarget:76,playEmote,COINS,RAMPS,rampH,stepCar:null,VOX,EngineAudio,openPaint,AU,COL,rayWall,selectWeapon,doTag,gcount:()=>gN,S,me,CARS,PEDS,SPECIALS,K,ptr,startRace:null,enterShop,leaveShop,enterCar,exitCar,crime,hurtMe,act,REMOTE,syncPeers,rayWorld,spawnCopsAt,NIGHT,openShop,startRob,fireWeapon,cam,OBJS};
+window.__game={GS,GC,STREC,gAllRecs,myPeerId:()=>myPeer,NETC,HAIL,softNow,softArrest,TAXI,taxiToggle,AD_SPOTS,GAI,gaiAnswer,MUSIC,DYN,jackRemote,computePrompt,startTalk,stopTalk,isTalking:()=>talking,makeRealHuman,buildRealCarModel,realAssets:REAL_ASSETS,renderer,updPed,copCar,carVisual,scare,damagePed,makePed,voiceCats:Object.keys(VOXF),trafficTarget,pedTarget:SMOKE_TEST_MODE?8:76,productionTrafficTarget:42,productionParkedTarget:68,productionPedTarget:76,playEmote,COINS,RAMPS,rampH,stepCar:null,VOX,EngineAudio,openPaint,AU,COL,rayWall,selectWeapon,doTag,gcount:()=>gN,S,me,CARS,PEDS,SPECIALS,K,ptr,startRace:null,enterShop,leaveShop,enterCar,exitCar,crime,hurtMe,act,REMOTE,syncPeers,rayWorld,spawnCopsAt,NIGHT,openShop,startRob,fireWeapon,cam,OBJS};
 window.__realAssetsPromise=loadFreeRealAssets().catch(error=>{
   REAL_ASSETS.error=String(error&&error.message||error);REAL_ASSETS.loading=false;
   window.__realAssetError=REAL_ASSETS.error;console.error('Free GLB asset load failed:',error);
