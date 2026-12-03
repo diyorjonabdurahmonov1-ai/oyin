@@ -46,6 +46,14 @@
   .keys>div{padding:3px 6px}
 }
 @media(max-width:760px){.card{border-radius:10px}.ov{padding:12px}}
+#bSet{margin-top:-2px}
+.mstat{font-size:13px;color:var(--mut);line-height:1.35}
+#setp{z-index:20}
+.setcard{width:min(560px,100%);max-height:calc(100vh - 32px);overflow:auto;gap:8px}
+.sethead{display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:-22px;background:inherit;padding:4px 0;z-index:1}
+.sethead h2{margin:0}.sethead .btn{flex:0 0 auto;min-height:40px;padding:0 18px}
+.keysbox summary{cursor:pointer;font-family:var(--font-d);letter-spacing:.12em;font-size:13px;color:var(--gold);padding:8px 0}
+.keysbox .keys{margin-top:6px}
 /* perf: blur over the live WebGL canvas is re-computed every frame; use solid translucent panels in the HUD */
 #hud #topr,#hud #obj,#hud #weap,#hud #carp,#hud #voice,#hud #bars,#hud #feed div,#hud #chatlog div,#hud #prompt,#topr,#obj,#weap,#carp,#voice,#bars,#feed div,#chatlog div,#prompt{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 </style><script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script><script>/* P2P xona va ovozli aloqa (PeerJS ustida). Serversiz: brauzerlar bir-biriga to'g'ridan-to'g'ri ulanadi. */
@@ -689,24 +697,31 @@ button{cursor:pointer}
       <h1 class="logo">Qirol<br><span>Shahar</span></h1>
       <div class="tag">O‘Z QOIDANG. O‘Z SHAHARING.</div>
       <div class="menu-badges"><span>3D OCHIQ DUNYO</span><span>ONLAYN O‘YIN</span><span>DAY / NIGHT</span></div>
-      <div class="sec">LAQAB</div>
-      <input id="nick" maxlength="14" placeholder="Laqabingiz" autocomplete="off">
-      <div id="netst">Onlayn holat tekshirilmoqda...</div>
-      <div id="vst" class="net2"></div>
-      <div id="roomrow" hidden><div class="sec">XONA (DO‘STLAR BIR XONAGA KIRADI)</div><div class="row" style="margin-top:6px"><input id="roomcode" maxlength="20" placeholder="xona kodi"><button class="btn alt" id="roomgo" type="button" style="flex:0 0 auto;padding:10px 16px">KIRISH</button><button class="btn alt" id="roomcopy" type="button" style="flex:0 0 auto;padding:10px 16px">HAVOLA</button></div></div>
+      <input id="nick" maxlength="14" placeholder="Laqabingiz" autocomplete="off" aria-label="Laqab">
       <button class="btn" id="go">O‘YINNI BOSHLASH</button>
-      <div class="sec">SOZLAMALAR</div>
-      <div class="opt"><span>Grafika</span><div class="chips" id="oGfx"></div></div>
-      <div class="opt"><span>FPS ko‘rsatish</span><div class="chips" id="oFps"></div></div>
-      <div class="opt"><span>Soyalar</span><div class="chips" id="oSh"></div></div>
-      <div class="opt"><span>Ob-havo</span><div class="chips" id="oRain"></div></div>
-      <div class="opt"><span>Ovoz</span><div class="chips" id="oSnd"></div></div>
-      <div class="opt"><span>Sizning ovozingiz (kulish, ura)</span><div class="chips" id="oGen"></div></div>
-      <div class="opt"><span>Shahar ovozlari (politsiya, odamlar)</span><div class="chips" id="oVox"></div></div>
-      <div class="opt"><span>Qadam ovozi</span><div class="chips" id="oStep"></div></div>
-      <div class="opt"><span>Ovozli chat (gapirish)</span><div class="chips" id="oMic"></div></div>
-      <div class="opt"><span>Boshqalar ovozini eshitish</span><div class="chips" id="oHear"></div></div>
-      <div class="sec">BOSHQARUV</div>
+      <button class="btn alt" id="bSet" type="button">SOZLAMALAR</button>
+      <div id="netst" class="mstat">Onlayn holat tekshirilmoqda...</div>
+    </div>
+  </div>
+
+  <div id="setp" class="ov" hidden><div class="card setcard">
+    <div class="sethead"><h2>SOZLAMALAR</h2><button class="btn" id="setx" type="button">TAYYOR</button></div>
+    <div class="sec">GRAFIKA</div>
+    <div class="opt"><span>Sifat</span><div class="chips" id="oGfx"></div></div>
+    <div class="opt"><span>Soyalar</span><div class="chips" id="oSh"></div></div>
+    <div class="opt"><span>Ob-havo</span><div class="chips" id="oRain"></div></div>
+    <div class="opt"><span>FPS ko‘rsatish</span><div class="chips" id="oFps"></div></div>
+    <div class="sec">OVOZ</div>
+    <div class="opt"><span>O‘yin ovozi</span><div class="chips" id="oSnd"></div></div>
+    <div class="opt"><span>Shahar ovozlari</span><div class="chips" id="oVox"></div></div>
+    <div class="opt"><span>Qadam ovozi</span><div class="chips" id="oStep"></div></div>
+    <div class="opt"><span>Qahramon ovozi</span><div class="chips" id="oGen"></div></div>
+    <div class="sec">ONLAYN</div>
+      <div id="roomrow" hidden><div class="sec">XONA (DO‘STLAR BIR XONAGA KIRADI)</div><div class="row" style="margin-top:6px"><input id="roomcode" maxlength="20" placeholder="xona kodi"><button class="btn alt" id="roomgo" type="button" style="flex:0 0 auto;padding:10px 16px">KIRISH</button><button class="btn alt" id="roomcopy" type="button" style="flex:0 0 auto;padding:10px 16px">HAVOLA</button></div></div>
+    <div class="opt"><span>Ovozli chat (gapirish)</span><div class="chips" id="oMic"></div></div>
+    <div class="opt"><span>Boshqalarni eshitish</span><div class="chips" id="oHear"></div></div>
+    <div id="vst" class="net2"></div>
+    <details class="keysbox"><summary>BOSHQARUV TUGMALARI</summary>
       <div class="keys">
         <div><b>W A S D</b>yurish</div><div><b>SICHQONCHA</b>qarash, nishon</div>
         <div><b>CHAP TUGMA</b>otish</div><div><b>SHIFT</b>yugurish</div>
@@ -716,9 +731,8 @@ button{cursor:pointer}
         <div><b>T</b>chat</div><div><b>G J L B N K</b>kulish, ura, raqs, mazaq, salom, afsus</div><div><b>5 / Z / Y</b>sprey, rang, devorga yozuv</div><div><b>V (bosib turing)</b>ovozli xabar</div><div><b>C</b>kamera (mashinada)</div>
         <div><b>P / ESC</b>pauza</div><div><b>H</b>signal</div>
       </div>
-    </div>
-  </div>
-
+    </details>
+  </div></div>
   <div id="shop" class="ov" hidden><div class="card"><h2 id="shopt">DO‘KON</h2><div id="shopi" class="row" style="flex-direction:column"></div><button class="btn alt" id="shopx">YOPISH</button></div></div>
   <div id="fps" hidden></div>
   <div id="paintp" class="ov" hidden><div class="card"><h2>SPREY</h2>
@@ -728,7 +742,7 @@ button{cursor:pointer}
     <input id="ptext" maxlength="24" placeholder="Devor yoki yerga yozuv (24 belgigacha)" autocomplete="off">
     <div class="row"><button class="btn" id="pwrite" type="button">YOZISH</button><button class="btn alt" id="pclose" type="button">YOPISH</button></div>
     <div style="font-size:13px;color:var(--mut)">Chizish: chap tugma (telefonda OT tugmasi)ni bosib turing. Devorga ham, yerga ham chizish va yozish mumkin: kerakli joyga qarab turing.</div></div></div>
-  <div id="pause" class="ov" hidden><div class="card"><h2>PAUZA</h2><div class="row"><button class="btn" id="bRes">DAVOM ETISH</button><button class="btn alt" id="bMenu">MENYU</button></div></div></div>
+  <div id="pause" class="ov" hidden><div class="card"><h2>PAUZA</h2><div class="row"><button class="btn" id="bRes">DAVOM ETISH</button><button class="btn alt" id="bSet2" type="button">SOZLAMALAR</button><button class="btn alt" id="bMenu">MENYU</button></div></div></div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -4133,6 +4147,7 @@ addEventListener('keydown',e=>{
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','Tab'].includes(e.code))e.preventDefault();
   K[e.code]=true;if(e.code==='KeyV'&&!e.repeat&&S.state==='play'&&!S.paused){startTalk();return;}if(e.repeat||S.state==='menu')return;
   if(e.code==='Escape'&&(ptr.locked||performance.now()-(ptr.lostAt||0)<350))return;
+  if(S.setOpen&&(e.code==='Escape'||e.code==='KeyP')){closeSettings();return;}
   if(e.code==='KeyP'||e.code==='Escape'){if(S.paintOpen){closePaint(true);return;}if(S.shopOpen){closeShop();return;}setPause(!S.paused);return;}
   if(S.paused||me.dead)return;
   if(e.code==='KeyE'){if(S.shopOpen)closeShop();else act();}
@@ -4200,6 +4215,10 @@ function setPause(p){
 }
 $('bRes').onclick=()=>{setPause(false);try{if(!isTouch&&!ptr.noLock){const r=canvasEl.requestPointerLock();if(r&&r.catch)r.catch(()=>{ptr.noLock=true;});}}catch(e){ptr.noLock=true;}};
 $('bMenu').onclick=()=>{setPause(false);toMenu();};
+function openSettings(){$('setp').hidden=false;S.setOpen=true;}
+function closeSettings(){$('setp').hidden=true;S.setOpen=false;}
+$('bSet').onclick=openSettings;$('bSet2').onclick=openSettings;$('setx').onclick=closeSettings;
+$('setp').addEventListener('pointerdown',e=>{if(e.target.id==='setp')closeSettings();});
 $('shopx').onclick=closeShop;
 function chips(id,items,get,set){const el=$(id);const draw=()=>{el.innerHTML='';items.forEach(([lab,val])=>{const b=document.createElement('button');b.type='button';b.className='chip'+(get()===val?' sel':'');b.textContent=lab;b.onclick=()=>{set(val);draw();save();};el.appendChild(b);});};draw();}
 function applyShadows(){renderer.shadowMap.enabled=S.shadows;sun.castShadow=S.shadows;scene.traverse(o=>{if(o.material){const ms=Array.isArray(o.material)?o.material:[o.material];ms.forEach(m=>m.needsUpdate=true);}});}
