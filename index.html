@@ -3244,7 +3244,10 @@ function stepCar(c,inp,dt){
   c.latv=c.vx*nrx+c.vz*nrz;c.slip=Math.atan2(Math.abs(c.latv),Math.max(Math.abs(c.fwd),.1));
 }
 function damageCar(c,d,byMe){
-  if(c.dead)return;c.hp-=d;
+  if(c.dead)return;
+  /* another player's car (shown from the network): only you can wreck it, bumps and nearby blasts don't */
+  if(c.driver==='net'&&!byMe)return;
+  c.hp-=d;
   if(c.hp<=0){c.hp=0;explodeCar(c,byMe);}
   else if(byMe&&c.driver&&c.driver!=='player'&&d>8){scare(c.x,c.z,12);}
 }
@@ -3789,7 +3792,7 @@ function updCars(dt){carBuildBudget=1;
   for(let i=CARS.length-1;i>=0;i--){
     const c=CARS[i];const d2=dist2(c.x,c.z,me.x,me.z);updateCarAssetLod(c,d2);const g=c.m.group;
     const chase=c.siren&&!c.dead;if(c.driver==='ai'&&d2>(chase?340:215)*(chase?340:215)&&!c.dead){scene.remove(g);CARS.splice(i,1);continue;}
-    if(c.dead){c.wreckT+=dt;if(c.wreckT>45&&d2>40*40){scene.remove(g);CARS.splice(i,1);continue;}}
+    if(c.dead){c.wreckT+=dt;if((c.wreckT>45&&d2>40*40)||c.wreckT>120){scene.remove(g);CARS.splice(i,1);continue;}}
     const far=d2>170*170;if(far&&!chase){g.visible=false;continue;}g.visible=!far;
     if(!c.dead)carKnock(c,dt);
     let inp=_inp;inp.steer=0;inp.thr=0;inp.brk=0;inp.hb=false;
@@ -4009,7 +4012,8 @@ function netCarMove(c,dt){
   const tx=a[1]+Math.sin(a[3])*a[4]*lead,tz=a[2]+Math.cos(a[3])*a[4]*lead;
   if(Math.hypot(c.x-tx,c.z-tz)>20){c.x=tx;c.z=tz;c.h=a[3];}
   else{c.x=damp(c.x,tx,9,dt);c.z=damp(c.z,tz,9,dt);c.h=dampAng(c.h,a[3],9,dt);}
-  c.y=hAt(c.x,c.z);const k=1/Math.max(dt,1e-3);c.vx=(c.x-ox)*k;c.vz=(c.z-oz)*k;c.fwd=a[4];c.spd=Math.abs(a[4]);
+  /* velocity from what the owner reports, not from the smoothing jumps (those looked like 500 km/h crashes) */
+  c.y=hAt(c.x,c.z);c.vx=Math.sin(c.h)*a[4];c.vz=Math.cos(c.h)*a[4];c.fwd=a[4];c.spd=Math.abs(a[4]);
 }
 function netPedMove(p,dt){
   const a=p.nt;if(!a)return;const lead=Math.min(S.t-(p.ntT||S.t),.35);
@@ -4022,7 +4026,10 @@ function updNetWorld(dt){
   const seenC={},seenP={};
   if(netOn&&myPeer&&!me.interior)for(const id in REMOTE){if(!(id<myPeer))continue;const r=REMOTE[id];if(r.int||r.first)continue;
     for(const a of r.tc||[]){const k=id+':'+a[0];seenC[k]=1;let c=NETC[k];
-      if(!c){if(!CST[a[5]]||a[5]==='police')continue;c=makeCar(a[5],a[6]||0x888888,'civ',a[8]?{taxi:true}:undefined);placeCar(c,a[1],a[2],a[3]);c.driver='net';c.netKey=k;c.netOwner=id;c.netW=a[0];CARS.push(c);NETC[k]=c;}
+      if(!c){if(!CST[a[5]]||a[5]==='police')continue;
+        /* never spawn a copy inside another car (or a wreck) */
+        let blocked=false;for(const o of CARS)if(dist2(o.x,o.z,a[1],a[2])<9&&(o.dead||o.driver==='player')){blocked=true;break;}if(blocked)continue;
+        for(let q=CARS.length-1;q>=0;q--){const o=CARS[q];if(o.driver===null&&!o.touched&&!o.dead&&!o.gai&&o.kind!=='cop'&&dist2(o.x,o.z,a[1],a[2])<9){scene.remove(o.m.group);CARS.splice(q,1);}}c=makeCar(a[5],a[6]||0x888888,'civ',a[8]?{taxi:true}:undefined);placeCar(c,a[1],a[2],a[3]);c.driver='net';c.netKey=k;c.netOwner=id;c.netW=a[0];CARS.push(c);NETC[k]=c;}
       if(c.nt!==a){c.nt=a;c.ntT=S.t;}}
     for(const a of r.pd||[]){const k=id+':'+a[0];seenP[k]=1;let p=NETP[k];
       if(!p){if(a[5])continue;p=makePed('civ');p.net=true;p.state='net';p.x=a[1];p.z=a[2];p.y=hAt(p.x,p.z);p.rot=a[3];p.netOwner=id;p.netW=a[0];PEDS.push(p);NETP[k]=p;}
@@ -4030,6 +4037,7 @@ function updNetWorld(dt){
       if(a[5]&&!p.dead){p.dead=true;p.state='dead';p.t=0;}}
   }
   for(const k in NETC){const c=NETC[k];
+    if(c.dead){if(!seenC[k])delete NETC[k];continue;} /* wrecked here: keep the key so no new copy spawns inside the wreck */
     if(c.driver!=='net'){delete NETC[k];continue;}
     if(seenC[k])continue;
     delete NETC[k];
