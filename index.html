@@ -1418,7 +1418,7 @@ function updDyn(dt){
       if(o.k==='lamp'){ /* topples from its base and slides a little */
         o.w+=dt*2.6*Math.max(.2,Math.sin(o.th)+.15);o.th=Math.min(Math.PI/2-.04,o.th+o.w*dt);
         o.ox+=o.vx*dt*.25;o.oz+=o.vz*dt*.25;o.vx*=.96;o.vz*=.96;
-        if(o.th>=Math.PI/2-.05){o.st=2;DYN.moving--;if(AU.ctx&&S.sound)AU.nhit(AU.ctx.currentTime,.4,.5,700,'bandpass');shake=Math.max(shake,dist2(o.x,o.z,me.x,me.z)<30*30?.25:0);}
+        if(o.th>=Math.PI/2-.05){o.st=2;DYN.moving--;if(AU.ctx&&S.sound&&Math.hypot(o.x-VOX.lp.x,o.z-VOX.lp.z)<90)AU.nhit(AU.ctx.currentTime,.4,.4,700,'bandpass',AU.at({x:o.x+(o.ox||0),y:(o.y||0)+.3,z:o.z+(o.oz||0)},4));shake=Math.max(shake,dist2(o.x,o.z,me.x,me.z)<30*30?.25:0);}
         lampDirty=true;
       }else{ /* tumbles through the air, bounces and settles on its side */
         o.vy-=18*dt;o.ox+=o.vx*dt;o.oz+=o.vz*dt;o.oy+=o.vy*dt;o.th+=o.w*dt;
@@ -2804,7 +2804,9 @@ const AU={ctx:null,on:false,station:0,
   kick(t,v){const c=this.ctx,o=c.createOscillator(),g=c.createGain();o.frequency.setValueAtTime(130,t);o.frequency.exponentialRampToValueAtTime(40,t+.14);g.gain.setValueAtTime(v||.9,t);g.gain.exponentialRampToValueAtTime(.001,t+.22);o.connect(g);g.connect(this.mus);o.start(t);o.stop(t+.25);},
   sched(){
     if(!this.ctx||this.ctx.state!=='running'||S.paused)return;
-    const c=this.ctx,st=this.station;this.mus.gain.setTargetAtTime(st>0&&st<4&&S.sound?.2:0,c.currentTime,.1);
+    /* the car radio plays only inside your car: its drum hits used to keep going on foot and sounded like gunshots */
+    const c=this.ctx,st=(me.car&&!me.dead&&S.sound)?this.station:0,play=st>0&&st<4;this.mus.gain.setTargetAtTime(play?.2:0,c.currentTime,.1);
+    if(!play){this.next=Math.max(this.next,c.currentTime+.05);return;}
     const bpm=[0,112,84,126][st]||112,spb=60/bpm/4;
     while(this.next<c.currentTime+.18){
       const k=this.step,t=this.next;
@@ -2837,9 +2839,9 @@ const AU={ctx:null,on:false,station:0,
   at(p,ref){if(!p)return this.master;const pn=this.ctx.createPanner();pn.panningModel='HRTF';pn.distanceModel='inverse';pn.refDistance=ref||5;pn.rolloffFactor=1.15;pn.maxDistance=500;
     const y=p.y===undefined?1:p.y;if(pn.positionX){pn.positionX.value=p.x;pn.positionY.value=y;pn.positionZ.value=p.z;}else pn.setPosition(p.x,y,p.z);pn.connect(this.master);return pn;},
   shot(k,p){if(!this.ctx||!S.sound)return;const c=this.ctx,t=c.currentTime,out=this.at(p,6);this.nhit(t,k===3?.22:.12,k===3?.9:.6,k===1?2600:1600,'lowpass',out);const o=c.createOscillator(),g=c.createGain();o.frequency.setValueAtTime(190,t);o.frequency.exponentialRampToValueAtTime(45,t+.09);g.gain.setValueAtTime(.5,t);g.gain.exponentialRampToValueAtTime(.001,t+.12);o.connect(g);g.connect(out);o.start(t);o.stop(t+.14);},
-  boom(p){if(!this.ctx)return;const c=this.ctx,t=c.currentTime,out=this.at(p,14);this.nhit(t,1.4,1,450,'lowpass',out);const o=c.createOscillator(),g=c.createGain();o.frequency.setValueAtTime(100,t);o.frequency.exponentialRampToValueAtTime(28,t+.7);g.gain.setValueAtTime(1,t);g.gain.exponentialRampToValueAtTime(.001,t+.9);o.connect(g);g.connect(out);o.start(t);o.stop(t+1);},
+  boom(p){if(!this.ctx||!S.sound||(p&&Math.hypot(p.x-VOX.lp.x,p.z-VOX.lp.z)>320))return;const c=this.ctx,t=c.currentTime,out=this.at(p,14);this.nhit(t,1.4,1,450,'lowpass',out);const o=c.createOscillator(),g=c.createGain();o.frequency.setValueAtTime(100,t);o.frequency.exponentialRampToValueAtTime(28,t+.7);g.gain.setValueAtTime(1,t);g.gain.exponentialRampToValueAtTime(.001,t+.9);o.connect(g);g.connect(out);o.start(t);o.stop(t+1);},
   ping(f){if(!this.ctx||!S.sound)return;const c=this.ctx,t=c.currentTime,o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.12,t+.01);g.gain.exponentialRampToValueAtTime(.0005,t+.22);o.connect(g);g.connect(this.master);o.start(t);o.stop(t+.25);},
-  hit(v){if(!this.ctx)return;this.nhit(this.ctx.currentTime,.22,clamp(v/20,.1,.8),420+Math.random()*300,'lowpass');},
+  hit(v,p){if(!this.ctx||!S.sound)return;if(p&&Math.hypot(p.x-VOX.lp.x,p.z-VOX.lp.z)>60)return;this.nhit(this.ctx.currentTime,.22,clamp(v/20,.1,.8),420+Math.random()*300,'lowpass',p?this.at(p,4):undefined);},
   horn(p){if(!this.ctx||!S.sound)return;const c=this.ctx,t=c.currentTime,out=this.at(p,5);for(const f of [349.2,440]){const o=c.createOscillator(),g=c.createGain(),lp=c.createBiquadFilter();o.type='sawtooth';o.frequency.value=f;lp.type='lowpass';lp.frequency.value=1350;lp.Q.value=.55;g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.075,t+.025);g.gain.exponentialRampToValueAtTime(.0005,t+.36);o.connect(lp);lp.connect(g);g.connect(out);o.start(t);o.stop(t+.4);}},
   whistle(p){if(!this.ctx||!S.sound)return;const c=this.ctx,t=c.currentTime,out=this.at(p,6);
     for(const [st,du] of [[0,.22],[.3,.55]]){const o=c.createOscillator(),lfo=c.createOscillator(),lg=c.createGain(),g=c.createGain();o.type='sine';o.frequency.value=2950;lfo.frequency.value=34;lg.gain.value=160;lfo.connect(lg);lg.connect(o.frequency);
@@ -2986,8 +2988,9 @@ const EngineAudio={
     }
   },
   pop(car,isPlayer,n){
-    if(!AU.ctx||!S.sound)return;const c=AU.ctx,out=isPlayer?AU.master:AU.at({x:car.x,y:(car.y||0)+.5,z:car.z},5);
-    for(let k=0;k<n;k++){const t=c.currentTime+.04+k*(.07+Math.random()*.07);AU.nhit(t,.05+Math.random()*.04,.32+Math.random()*.25,600+Math.random()*900,'bandpass',out);}
+    /* only your own car pops, softly and low: other cars' pops across the street sounded like gunfire */
+    if(!AU.ctx||!S.sound||!isPlayer)return;const c=AU.ctx,out=AU.master;
+    for(let k=0;k<n;k++){const t=c.currentTime+.04+k*(.07+Math.random()*.07);AU.nhit(t,.06+Math.random()*.04,.1+Math.random()*.08,260+Math.random()*220,'lowpass',out);}
   }
 };
 
@@ -3850,7 +3853,7 @@ function updCars(dt){carBuildBudget=1;
           voxSay('civ_hit',p.x,p.y+1.6,p.z,{key:p,gcd:'traffic-hit-voice',gcdT:2.5,vol:.85});
         }
         p.x+=p.fx*.5;p.z+=p.fz*.5;sparks(p.x,p.y+1,p.z,3,p.fx,p.fz,[1,1,1]);
-        if(c.driver==='player')crime(p.kind==='cop'?3:1,'Piyodani bosish');AU.hit(c.spd*.6);}}
+        if(c.driver==='player')crime(p.kind==='cop'?3:1,'Piyodani bosish');AU.hit(c.spd*.6,c.driver==='player'?null:{x:p.x,y:p.y+1,z:p.z});}}
     if(!me.car&&!me.dead&&me.invuln<=0&&c.spd>5){const dx=me.x-c.x,dz=me.z-c.z;if(dx*dx+dz*dz<16){const lz=dx*fx_+dz*fz_,lx=dx*Math.cos(c.h)-dz*Math.sin(c.h);
       if(Math.abs(lz)<c.T.L/2+.3&&Math.abs(lx)<c.T.W/2+.5&&dx*c.vx+dz*c.vz>0){hurtMe(c.spd*2.2,null);me.vx=c.vx*.5;me.vz=c.vz*.5;me.invuln=.8;shake=.5;}}}
   }
@@ -4078,7 +4081,7 @@ async function initNet(){
     try{const u=await cl.use('user');if(u){const m=await u.me();if(m&&m.name&&!S.name)myName=m.name.slice(0,14);}}catch(e){}
     room.onPeers(ch=>syncPeers(ch.peers),()=>{});
     room.onConnection(c=>{netOn=!!c;st.innerHTML=netOn?'<b>Onlayn: ulandi.</b> Shu sahifani ochgan boshqa o‘yinchilar bilan bitta shaharda o‘ynaysiz.':'Onlayn: ulanmoqda...';},()=>{});
-    room.on('shot',m=>{if(m.isMe||!m.data||!m.data.o)return;const d=m.data;addTracer(d.o[0],d.o[1],d.o[2],d.h[0],d.h[1],d.h[2],.07);if(dist2(d.o[0],d.o[2],me.x,me.z)<170*170)AU.shot(1,{x:d.o[0],y:d.o[1],z:d.o[2]});},()=>{});
+    room.on('shot',m=>{if(m.isMe||!m.data||!m.data.o)return;const d=m.data;addTracer(d.o[0],d.o[1],d.o[2],d.h[0],d.h[1],d.h[2],.07);if(dist2(d.o[0],d.o[2],VOX.lp.x,VOX.lp.z)<120*120)AU.shot(1,{x:d.o[0],y:d.o[1],z:d.o[2]});},()=>{});
     room.on('hit',m=>{if(m.isMe||!m.data||!myPeer||m.data.to!==myPeer)return;me.lastAtk=m.peer;me.lastAtkT=S.t;const rr=REMOTE[m.peer];me.lastAtkName=rr?rr.n:'Oyinchi';hurtMe(clamp(+m.data.d||10,1,60),null);},()=>{});
     room.on('chat',m=>{if(!m.data||typeof m.data.t!=='string')return;if(m.data.v){if(!m.isMe)speakRemote(m);return;}addChat(String(m.data.n||'Oyinchi').slice(0,14),m.data.t.slice(0,120),false);},()=>{});
     room.on('emote',m=>{if(m.isMe||!m.data)return;const e=String(m.data.e),g=m.data.g==='f'?'f':'m',r=REMOTE[m.peer];if(!r)return;const cat=emoteCat(e,g);if(cat)VOX.say(cat,r.x,r.y+1.6,r.z,{key:r});},()=>{});
