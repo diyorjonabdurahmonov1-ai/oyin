@@ -921,6 +921,72 @@ const GUNLIB=(()=>{
 })();
 function realGun(index){return GUNLIB.make(index===1?'pistol':(index===2?'rifle':(index===3?'shotgun':(index===4?'spray':'pistol'))));}
 
+/* Police and GAI uniforms on the detailed people: the outfit is repainted by body height (shirt / trousers / belt,
+   GAI gets a lime reflective vest with silver stripes over dark sleeves), and a peaked cap sits on the head bone. */
+const UNI={
+  cop:{top:new THREE.Color(0x0b1633),arm:new THREE.Color(0x0b1633),leg:new THREE.Color(0x080d1a),belt:new THREE.Color(0x0b0b0d),stripe:new THREE.Color(0xc9d3dc),stripeOn:1,
+    cap:{crown:0x0f1c3c,band:0xd8262e,visor:0x0a0a0c,badge:0xf2c230}},
+  gai:{top:new THREE.Color(0xc8f01e),arm:new THREE.Color(0x2c3644),leg:new THREE.Color(0x232b37),belt:new THREE.Color(0x0b0b0d),stripe:new THREE.Color(0xe8eef2),stripeOn:2,
+    cap:{crown:0xeef1f4,band:0x1f8a3c,visor:0x0a0a0c,badge:0xf2c230}}
+};
+const CAP_GEO={};
+function capMats(c){const k=JSON.stringify(c);if(CAP_GEO[k])return CAP_GEO[k];
+  const m=x=>new THREE.MeshStandardMaterial({color:x,roughness:.6,metalness:0});
+  return CAP_GEO[k]={crown:m(c.crown),band:m(c.band),visor:new THREE.MeshStandardMaterial({color:c.visor,roughness:.25,metalness:.1}),badge:new THREE.MeshStandardMaterial({color:c.badge,roughness:.3,metalness:.8})};}
+function dressOfficer(g,bones,meshes,scale,gai){
+  const U=gai?UNI.gai:UNI.cop;
+  g.updateMatrixWorld(true);
+  const v=new THREE.Vector3(),yOf=b=>b?(b.getWorldPosition(v).y-g.position.y)/scale:null;
+  const hipY=yOf(bones.Hips)||.9,chestY=yOf(bones.Spine2)||hipY+.35,neckY=yOf(bones.Neck)||hipY+.55;
+  for(const node of meshes){
+    const fix=material=>{
+      if(!material||!material.name)return material;
+      if(/shoe/i.test(material.name)){const c=material.clone();c.color.setHex(0x0e1116);return c;}
+      if(!/outfit/i.test(material.name))return material;
+      const c=material.clone();
+      c.userData.uni=1;
+      c.onBeforeCompile=sh=>{
+        Object.assign(sh.uniforms,{uTop:{value:U.top},uArm:{value:U.arm},uLeg:{value:U.leg},uBelt:{value:U.belt},uStr:{value:U.stripe},
+          uHip:{value:hipY},uChest:{value:chestY},uNeck:{value:neckY},uStrOn:{value:U.stripeOn}});
+        sh.vertexShader='varying vec3 vUP;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvUP=position;');
+        sh.fragmentShader='varying vec3 vUP;uniform vec3 uTop,uArm,uLeg,uBelt,uStr;uniform float uHip,uChest,uNeck,uStrOn;\n'+sh.fragmentShader.replace('#include <map_fragment>',
+`#include <map_fragment>
+{float y=vUP.y,ax=abs(vUP.x);vec3 col;
+ if(y<uHip+.04)col=uLeg;
+ else if(y<uHip+.09)col=uBelt;
+ else if(ax>.2&&y>uChest-.05)col=uArm;
+ else{col=uTop;
+   float s1=uChest+.02,s2=uHip+.2;
+   if((uStrOn>.5&&abs(y-s1)<.022)||(uStrOn>1.5&&abs(y-s2)<.022))col=uStr;}
+ float lum=dot(diffuseColor.rgb,vec3(.299,.587,.114));
+ diffuseColor.rgb=col*(.72+.5*clamp(lum,0.,1.));}`);
+      };
+      c.customProgramCacheKey=()=>'uni'+(gai?1:0)+hipY.toFixed(2)+chestY.toFixed(2);
+      return c;
+    };
+    node.material=Array.isArray(node.material)?node.material.map(fix):fix(node.material);
+  }
+  /* peaked cap on the head */
+  const head=bones.Head,top=bones.HeadTop_End;
+  if(head){
+    const hp=head.getWorldPosition(new THREE.Vector3()),tp=top?top.getWorldPosition(new THREE.Vector3()):hp.clone().add(new THREE.Vector3(0,.2*scale,0));
+    const headH=(tp.y-hp.y)/scale;
+    const cap=new THREE.Group(),M=capMats(U.cap);
+    const band=new THREE.Mesh(new THREE.CylinderGeometry(.104,.104,.05,20),M.band);band.position.y=.0;
+    const crown=new THREE.Mesh(new THREE.CylinderGeometry(.128,.106,.055,20),M.crown);crown.position.set(0,.05,-.006);crown.rotation.x=-.08;
+    const visor=new THREE.Mesh(new THREE.CylinderGeometry(.1,.1,.012,20,1,false,-Math.PI/2,Math.PI),M.visor);visor.scale.set(1,1,.7);visor.position.set(0,-.02,.03);visor.rotation.x=.18;
+    const badge=new THREE.Mesh(new THREE.CircleGeometry(.022,12),M.badge);badge.position.set(0,.05,.112);badge.rotation.x=-.25;
+    cap.add(band,crown,visor,badge);
+    cap.traverse(n=>{if(n.isMesh){n.castShadow=false;n.frustumCulled=false;}});
+    const world=new THREE.Vector3(tp.x,hp.y+(headH*.66)*scale,tp.z+.012*scale);
+    const ws=new THREE.Vector3(),wq=new THREE.Quaternion();head.getWorldScale(ws);head.getWorldQuaternion(wq);
+    cap.position.copy(head.worldToLocal(world));
+    cap.quaternion.copy(wq.invert());
+    cap.scale.setScalar(scale*(headH/.15)*.98/ws.x);
+    head.add(cap);
+  }
+}
+function officerOpts(p){return {gender:'m',uniform:true,gai:!!(p&&p.gai)};}
 function makeRealHuman(o,preferredIndex){
   if(!REAL_ASSETS.people.length)return null;
   const index=preferredIndex===undefined?(REAL_HUMAN_TURN++%REAL_ASSETS.people.length):((preferredIndex%REAL_ASSETS.people.length)+REAL_ASSETS.people.length)%REAL_ASSETS.people.length;
@@ -929,22 +995,18 @@ function makeRealHuman(o,preferredIndex){
   const bounds=new THREE.Box3().setFromObject(g),height=Math.max(.5,bounds.max.y-bounds.min.y);
   const scale=1.78/height;
   g.scale.setScalar(scale);g.position.y=-bounds.min.y*scale;
-  const bones={};
+  const bones={},uniMats=[];
   g.traverse(node=>{
     if(node.isBone)bones[node.name]=node;
     if(node.isMesh){
       node.castShadow=!!(o&&o.castShadow);node.receiveShadow=false;node.frustumCulled=true;
       if(o&&o.uniform){
-        const uniformMat=material=>{
-          if(!material||!material.name||!/(outfit|shoes)/i.test(material.name))return material;
-          const copy=material.clone();
-          copy.color.setHex(/shoe/i.test(material.name)?0x101820:(o.shirt||0x18365c));
-          return copy;
-        };
-        node.material=Array.isArray(node.material)?node.material.map(uniformMat):uniformMat(node.material);
+        if(/^(hat)$/i.test(node.material&&node.material.name||''))node.visible=false; /* the officer's own cap replaces any hat */
+        else uniMats.push(node);
       }
     }
   });
+  if(o&&o.uniform)dressOfficer(g,bones,uniMats,scale,!!o.gai);
   const arms=[bones.LeftArm||bones.LeftShoulder,bones.RightArm||bones.RightShoulder];
   const legs=[bones.LeftUpLeg||bones.LeftLeg,bones.RightUpLeg||bones.RightLeg];
   if(!arms[0]||!arms[1]||!legs[0]||!legs[1])throw new Error('The imported GLB does not contain the expected game skeleton.');
@@ -980,7 +1042,7 @@ function upgradeLiveHumans(){
   if(!REAL_ASSETS.people.length)return;
   if(me.hum&&!me.hum.real)me.hum=replaceRealHuman(me.hum,me.hum.o||{});
   for(const p of PEDS)if(p.h&&!p.h.real&&dist2(p.x,p.z,me.x,me.z)<42*42){
-    p._fallbackH=p.h;p.h=replaceRealHuman(p.h,p.kind==='cop'?{gender:'m',shirt:0x18365c,uniform:true}:{});
+    p._fallbackH=p.h;p.h=replaceRealHuman(p.h,p.kind==='cop'?officerOpts(p):{});
   }
   if(clerk&&clerk.h&&!clerk.h.real)clerk.h=replaceRealHuman(clerk.h,{});
   for(const id in REMOTE){const r=REMOTE[id];if(r.human&&!r.human.real)r.human=replaceRealHuman(r.human,{});}
@@ -3022,8 +3084,8 @@ function ringPt(b,s,off){
 }
 const HUMAN_POOL=[];
 function recycleHuman(p){if(!p||p.kind!=='civ')return;const fb=p.h&&!p.h.real?p.h:p._fallbackH;if(fb&&!fb.real&&HUMAN_POOL.length<24&&HUMAN_POOL.indexOf(fb)<0)HUMAN_POOL.push(fb);}
-function makePed(kind){
-  const officerLook={skin:pick(SKINS),hair:0x15110d,shirt:0x18365c,pants:0x14203f,cap:0x14203f,belt:0x000000,uniform:true};
+function makePed(kind,gai){
+  const officerLook=gai?{skin:pick(SKINS),hair:0x15110d,shirt:0xc8f01e,pants:0x232b37,cap:0xeef1f4,belt:0x000000,accent:0xe8eef2,uniform:true,gai:true}:{skin:pick(SKINS),hair:0x15110d,shirt:0x1f3f7a,pants:0x121a2c,cap:0x162a52,belt:0x000000,uniform:true};
   const archetype=kind==='cop'?'officer':pick(['commuter','commuter','shopper','talker','jogger','tourist']);
   // Keep distant pedestrians on the light procedural rig; promote them to the detailed GLB near the player.
   // Reuse a pooled procedural body when one is free: building a fresh one costs several ms and caused periodic hitches.
@@ -3873,7 +3935,7 @@ function updPeds(dt){
     if(REAL_ASSETS.people.length){
       if(!p.h.real&&d2<42*42){
         if(p._realH){const old=p.h,next=p._realH;next.g.position.copy(old.g.position);next.g.rotation.copy(old.g.rotation);next.g.visible=old.g.visible;if(old.wi!==undefined)setHumanWeapon(next,old.wi);scene.remove(old.g);scene.add(next.g);p._fallbackH=old;p.h=next;}
-        else if(humanBudget>0){humanBudget--;p._fallbackH=p.h;p.h=replaceRealHuman(p.h,p.kind==='cop'?{gender:'m',shirt:0x18365c,uniform:true}:{});}
+        else if(humanBudget>0){humanBudget--;p._fallbackH=p.h;p.h=replaceRealHuman(p.h,p.kind==='cop'?officerOpts(p):{});}
       }else if(p.h.real&&d2>58*58&&p._fallbackH){
         const old=p.h,next=p._fallbackH;
         next.g.position.copy(old.g.position);next.g.rotation.copy(old.g.rotation);next.g.visible=old.g.visible;
@@ -4679,7 +4741,7 @@ const GAI={posts:[],cams:[],stop:null,cd:0,lastBox:'',fine:{red:100,speed:150}};
 function gaiSay(cat,p,o){if(!p)return;VOX.say(cat,p.x,p.y+1.6,p.z,Object.assign({key:null,far:140},o||{}));}
 function gaiSpawn(P){
   const c=makeCar('police',0xf2f2f2,'cop');c.driver=null;c.ai=null;c.gai=true;placeCar(c,P.cx,P.cz,P.ch);CARS.push(c);P.car=c;
-  const p=makePed('cop');p.gai=true;p.post=P;p.x=P.ox;p.z=P.oz;p.y=hAt(p.x,p.z);p.gx=P.ox;p.gz=P.oz;p.face=P.face;p.rot=P.face;p.state='gai';setHumanWeapon(p.h,0);PEDS.push(p);P.ped=p;
+  const p=makePed('cop',true);p.gai=true;p.post=P;p.x=P.ox;p.z=P.oz;p.y=hAt(p.x,p.z);p.gx=P.ox;p.gz=P.oz;p.face=P.face;p.rot=P.face;p.state='gai';setHumanWeapon(p.h,0);PEDS.push(p);P.ped=p;
 }
 function gaiDespawn(P){
   if(P.car&&P.car.gai&&P.car.driver===null&&!P.car.dead){const i=CARS.indexOf(P.car);if(i>=0)CARS.splice(i,1);scene.remove(P.car.m.group);}
@@ -5114,7 +5176,7 @@ function warmShaders(){
   const tmp=new THREE.Group();tmp.position.copy(camera.position);
   const car=buildRealCarModel('sport',0x8a1010);if(car){car.beam.visible=true;tmp.add(car.group);}
   const cop=buildRealCarModel('police',0x101418);if(cop)tmp.add(cop.group);
-  for(let i=0;i<REAL_ASSETS.people.length;i++){const h=makeRealHuman(i===0?{gender:'m',shirt:0x18365c,uniform:true}:{},i);if(h){for(let k=1;k<5;k++){const q=h.makeGun(k);q.visible=true;}tmp.add(h.g);}}
+  for(let i=0;i<REAL_ASSETS.people.length;i++){const h=makeRealHuman(i===0?officerOpts():i===1?officerOpts({gai:true}):{},i);if(h){for(let k=1;k<5;k++){const q=h.makeGun(k);q.visible=true;}tmp.add(h.g);}}
   scene.add(tmp);renderer.compile(scene,camera);scene.remove(tmp);
 }
 async function loadFreeRealAssets(){
@@ -5145,7 +5207,7 @@ async function loadFreeRealAssets(){
   return REAL_ASSETS;
 }
 
-window.__game={GS,GC,STREC,gAllRecs,myPeerId:()=>myPeer,NETC,HAIL,softNow,softArrest,TAXI,taxiToggle,AD_SPOTS,GAI,gaiAnswer,MUSIC,DYN,jackRemote,computePrompt,startTalk,stopTalk,isTalking:()=>talking,makeRealHuman,buildRealCarModel,realAssets:REAL_ASSETS,renderer,updPed,copCar,carVisual,scare,damagePed,makePed,voiceCats:Object.keys(VOXF),trafficTarget,pedTarget:SMOKE_TEST_MODE?8:76,productionTrafficTarget:42,productionParkedTarget:68,productionPedTarget:76,playEmote,COINS,RAMPS,rampH,stepCar:null,VOX,EngineAudio,openPaint,AU,COL,rayWall,selectWeapon,doTag,gcount:()=>gN,S,me,CARS,PEDS,SPECIALS,K,ptr,startRace:null,enterShop,leaveShop,enterCar,exitCar,crime,hurtMe,act,REMOTE,syncPeers,rayWorld,spawnCopsAt,NIGHT,openShop,startRob,fireWeapon,cam,OBJS};
+window.__game={GS,GC,STREC,gAllRecs,myPeerId:()=>myPeer,NETC,HAIL,softNow,softArrest,TAXI,taxiToggle,AD_SPOTS,GAI,gaiAnswer,MUSIC,DYN,jackRemote,computePrompt,startTalk,stopTalk,isTalking:()=>talking,makeRealHuman,buildRealCarModel,realAssets:REAL_ASSETS,renderer,updPed,copCar,carVisual,scare,damagePed,makePed,voiceCats:Object.keys(VOXF),trafficTarget,pedTarget:SMOKE_TEST_MODE?8:76,productionTrafficTarget:42,productionParkedTarget:68,productionPedTarget:76,playEmote,COINS,RAMPS,rampH,stepCar:null,VOX,EngineAudio,openPaint,AU,COL,rayWall,selectWeapon,doTag,gcount:()=>gN,S,me,CARS,PEDS,SPECIALS,K,ptr,startRace:null,enterShop,leaveShop,enterCar,exitCar,crime,hurtMe,act,REMOTE,syncPeers,rayWorld,spawnCopsAt,NIGHT,openShop,startRob,fireWeapon,cam,OBJS,scene,camera,officerOpts};
 window.__realAssetsPromise=loadFreeRealAssets().catch(error=>{
   REAL_ASSETS.error=String(error&&error.message||error);REAL_ASSETS.loading=false;
   window.__realAssetError=REAL_ASSETS.error;console.error('Free GLB asset load failed:',error);
