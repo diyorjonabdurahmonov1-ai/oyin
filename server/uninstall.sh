@@ -3,7 +3,8 @@
 # unless you run it with PURGE=1.
 PORT=$(cat /opt/qirolgraf/port 2>/dev/null)
 systemctl disable --now qirolgraf 2>/dev/null
-rm -f /etc/systemd/system/qirolgraf.service && systemctl daemon-reload
+systemctl disable --now qirolturn 2>/dev/null
+rm -f /etc/systemd/system/qirolgraf.service /etc/systemd/system/qirolturn.service && systemctl daemon-reload
 strip(){ awk 'BEGIN{skip=0} /^# qirolgraf begin/{skip=1} !skip{print} /^# qirolgraf end/{skip=0}' "$1.bak.qirol-remove" > /tmp/qirol.cf && cat /tmp/qirol.cf > "$1"; rm -f /tmp/qirol.cf; }
 CF=/etc/caddy/Caddyfile
 if [ -f "$CF" ] && grep -q "^# qirolgraf begin" "$CF"; then
@@ -16,6 +17,6 @@ elif command -v docker >/dev/null; then
     if [ -f "$H" ] && grep -q "^# qirolgraf begin" "$H"; then cp "$H" "$H.bak.qirol-remove"; strip "$H"; docker exec -i "$CCT" caddy reload --config /dev/stdin --adapter caddyfile < "$H" || true; fi
   fi
 fi
-if [ -n "$PORT" ] && command -v ufw >/dev/null; then ufw status numbered | grep qirolgraf | grep -o '^\[ *[0-9]*' | tr -d '[ ' | sort -rn | while read n; do yes | ufw delete "$n" >/dev/null; done; fi
+if command -v ufw >/dev/null; then ufw status numbered | grep -E 'qirolgraf|qirolturn' | grep -o '^\[ *[0-9]*' | tr -d '[ ' | sort -rn | while read n; do yes | ufw delete "$n" >/dev/null; done; fi
 [ "$PURGE" = "1" ] && rm -rf /opt/qirolgraf
 echo "qirolgraf removed"

@@ -1,4 +1,12 @@
-<!doctype html><html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Qirol Shahar"><meta name="theme-color" content="#06080c"><link rel="manifest" href="manifest.json"><style>:root{color-scheme:dark}[hidden]{display:none!important}html,body{margin:0}
+<!doctype html><html lang="uz"><head><meta charset="utf-8"><title>Qirol Shahar — onlayn ochiq dunyo o‘yini</title>
+<meta name="description" content="Samarqand ko‘chalarida GTA uslubidagi onlayn o‘yin: mashina hayda, GAIdan qoch, do‘stlaring bilan bir shaharda o‘yna. Telefonda va kompyuterda bepul, yuklab olish shart emas.">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Qirol Shahar">
+<meta property="og:title" content="Qirol Shahar — do‘stlaring bilan onlayn shahar o‘yini">
+<meta property="og:description" content="Samarqand ko‘chalarida mashina hayda, GAIdan qoch, devorlarga yoz. Telefonda bepul, yuklab olish shart emas — havolani bos va o‘yna!">
+<meta property="og:url" content="https://qirolshahar.github.io/"><meta property="og:image" content="https://qirolshahar.github.io/assets/og.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:locale" content="uz_UZ">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="https://qirolshahar.github.io/assets/og.jpg">
+<meta name="theme-color" content="#06080c"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Qirol Shahar"><meta name="theme-color" content="#06080c"><link rel="manifest" href="manifest.json"><style>:root{color-scheme:dark}[hidden]{display:none!important}html,body{margin:0}
 /* Modal, shop and pause surfaces */
 .ov{
   background:
@@ -62,9 +70,11 @@
 /* Rooms fill up automatically: at most ROOM_CAP players each. When a room is full the newcomer moves on to the
    next one (umumiy -> umumiy2 -> umumiy3 ...), so a public link splits the crowd into groups of ten by itself. */
 const ROOM_CAP=10;
-function makeRoom(PeerCtor,roomName){
-  let base=String(roomName||'umumiy').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,20)||'umumiy',shard=1;
-  {const m=/^(.*?[a-z].*?)(\d+)$/.exec(base);if(m){base=m[1];shard=Math.max(1,Math.min(999,+m[2]));}}
+function makeRoom(PeerCtor,roomName,startP){
+  let base='umumiy',shard=1;
+  const parse=name=>{base=String(name||'umumiy').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,20)||'umumiy';shard=1;
+    const m=/^(.*?[a-z].*?)(\d+)$/.exec(base);if(m){base=m[1];shard=Math.max(1,Math.min(999,+m[2]));}};
+  parse(roomName);
   const roomOf=n=>base+(n>1?n:'');
   let hostId='qirolshahar-v1-'+roomOf(shard)+'-host';
   const st={peer:null,id:null,isHost:false,connected:false,room:roomOf(shard),onRoom:null};
@@ -205,7 +215,8 @@ function makeRoom(PeerCtor,roomName){
   /* every few seconds: if the door is free take it; otherwise ask it for members we might be missing */
   heal=setInterval(()=>{if(!st.peer||!st.id||document.hidden)return;if(lobby)return;
     if(Math.random()<.5)claimLobby();else askLobby();},7000+Math.random()*3000);
-  boot();
+  /* start once the meeting server has answered (it may move us to a room with space) */
+  Promise.resolve(startP).then(pick=>{if(pick&&pick!==st.room){parse(pick);st.room=roomOf(shard);hostId='qirolshahar-v1-'+st.room+'-host';if(st.onRoom)try{st.onRoom(st.room);}catch(e){}}boot();});
   /* tablets and phones block audio until the player touches the screen: retry playback on every touch/key */
   for(const ev of ['pointerdown','touchend','keydown'])document.addEventListener(ev,()=>voice.unblock(),{passive:true,capture:true});
 
@@ -226,7 +237,9 @@ function makeRoom(PeerCtor,roomName){
     connected:()=>st.connected,
     onConnection(fn){connCbs.push(fn);setTimeout(()=>fn(st.connected),0);return()=>{const i=connCbs.indexOf(fn);if(i>=0)connCbs.splice(i,1);};}
   };
-  return{room,voice,state:st};
+  /* members the meeting server knows about in our room: dial the ones we are missing (the lower id dials) */
+  const addIds=ids=>{if(!st.peer||!st.id||!Array.isArray(ids))return;ids.slice(0,30).forEach(x=>{if(typeof x==='string'&&x!==st.id&&st.id<x&&!conns.has(x)&&!initiated.has(x))connectTo(x);});};
+  return{room,voice,state:st,addIds};
 }
 /* Graffiti hub: one extra light connection shared by EVERY room, so wall/ground art reaches all players whatever room
    they are in. The first player to claim the hub id relays new art to everyone; each player keeps all art it has seen
@@ -258,23 +271,51 @@ function makeGrafHub(PeerCtor){
       c.on('close',retry);c.on('error',retry);});
     p.on('error',()=>retry());
   }
-  setTimeout(boot,800+Math.random()*1200);
+  Promise.resolve(window.P2PCfg).then(()=>setTimeout(boot,800+Math.random()*1200));
   return{
     send(k,d){const m={k,d};if(st.isHub){for(const o of st.conns.values()){try{o.send(m);}catch(e){}}}else if(st.hub&&st.hub.open){try{st.hub.send(m);}catch(e){}}},
     onMsg(f){lis.push(f);},onJoin(f){joinCb=f;},state:st};
 }
 window.P2P={makeRoom,makeGrafHub};
 if(typeof window.Peer==='function'&&!window.claude){
-  const name=(location.hash||'').replace(/^#/,'')||'umumiy';
-  const R=makeRoom(window.Peer,name);
+  /* Our own meeting server (also keeps the graffiti): PeerJS signalling, room seats, and a TURN relay for phones
+     whose network blocks direct links. If it does not answer, the game falls back to the public PeerJS cloud. */
+  const SQ=new URLSearchParams(location.search).get('srv'),LOCAL=!!(SQ&&/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(SQ));
+  const SRV=LOCAL?SQ.split(':')[0]:'148-135-209-79.sslip.io',SPORT=LOCAL?(+SQ.split(':')[1]||80):443,SURL=(LOCAL?'http://':'https://')+SRV+(LOCAL?':'+SPORT:'');
+  let OPTS=null;
+  const PeerX=function(id){return OPTS?(id?new window.Peer(id,OPTS):new window.Peer(OPTS)):(id?new window.Peer(id):new window.Peer());};
+  const want=(location.hash||'').replace(/^#/,'');
+  let token='';
+  const bootP=new Promise(res=>{
+    let done=false;const fin=v=>{if(!done){done=true;res(v);}};
+    setTimeout(()=>fin(null),10000);
+    fetch(SURL+'/boot?room='+encodeURIComponent(want)).then(r=>r.ok?r.json():null).then(o=>{
+      if(o&&o.room&&!done){
+        const ice=[{urls:'stun:stun.l.google.com:19302'}];
+        if(o.turn){ice.push({urls:o.turn.stun});ice.push({urls:o.turn.urls,username:o.turn.username,credential:o.turn.credential});}
+        OPTS={host:SRV,port:SPORT,secure:!LOCAL,path:'/',key:'peerjs',config:{iceServers:ice}};
+        token=o.token||'';window.P2POnline={n:0,total:o.total|0,srv:true};
+        fin(o.room);
+      }else fin(null);
+    }).catch(()=>fin(null));
+  });
+  window.P2PCfg=bootP;
+  const R=makeRoom(PeerX,want||'umumiy',bootP);
   window.P2PRoomName=R.state.room;
   R.state.onRoom=r=>{window.P2PRoomName=r;const el=document.getElementById('roomcode');if(el)el.value=r;if(window.__onRoom)window.__onRoom(r);};
   window.P2PVoice={enable:()=>R.voice.enable(),retry:()=>R.voice.retry(),setTalk:v=>R.voice.setTalk(v),setOpen:v=>R.voice.setOpen(v),setVol:(id,v)=>R.voice.setVol(id,v),micOk:()=>R.voice.micOk,state:R.state};
   window.claude={use:async n=>n==='room'?R.room:null};
-  try{window.P2PGraf=makeGrafHub(window.Peer);}catch(e){}
+  try{window.P2PGraf=makeGrafHub(PeerX);}catch(e){}
+  /* tell the meeting server we are here every 10 s; it answers with how many play and who is in our room */
+  const hb=bye=>{if(!OPTS||!R.state.id)return;const body=JSON.stringify({r:R.state.room,id:R.state.id,tk:token,bye:bye?1:0});
+    if(bye){try{navigator.sendBeacon(SURL+'/hb',body);}catch(e){}return;}
+    fetch(SURL+'/hb',{method:'POST',body,headers:{'Content-Type':'text/plain'}}).then(r=>r.ok?r.json():null).then(o=>{
+      if(!o)return;window.P2POnline={n:o.n|0,total:o.total|0,srv:true};R.addIds(o.ids);}).catch(()=>{});};
+  bootP.then(()=>{setTimeout(()=>hb(),2500);setInterval(()=>{if(!document.hidden)hb();},10000);});
+  addEventListener('pagehide',()=>hb(true));
 }
 })();
-</script></head><body><title>Qirol Shahar</title>
+</script></head><body>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -359,6 +400,7 @@ button{cursor:pointer}
 .item b{color:var(--grn);font-family:var(--font-d)}
 .btn{padding:13px 22px;background:linear-gradient(100deg,#ffb400,#ff7a30);color:#1a1000;border:0;font-family:var(--font-d);font-weight:700;font-size:17px;letter-spacing:.14em;min-height:48px}
 .btn.alt{background:rgba(255,255,255,.14);color:var(--fg)}
+.btn.invite{background:linear-gradient(180deg,#2fbf71,#1f9a58)!important;color:#fff!important;border-color:#2fbf71!important}
 #tV{left:calc(var(--gl) + 150px);bottom:170px;background:rgba(63,217,196,.4)}
 #ioshint{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);transform:translateX(-50%);z-index:20;width:min(420px,92vw);background:rgba(6,8,12,.94);border:1px solid rgba(223,184,126,.5);border-radius:10px;padding:12px 14px;color:#fff;font:600 14px/1.35 system-ui,sans-serif}#ioshint button{display:block;margin:8px 0 0 auto;padding:6px 16px;border:0;border-radius:6px;background:#3fd9c4;color:#06201c;font-weight:700}
 #lock{position:absolute;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;border:2px solid #ff3b30;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.6),0 0 10px rgba(255,59,48,.7);pointer-events:none;z-index:2}#lock.on{border-width:3px;transform:scale(.8)}
@@ -403,6 +445,8 @@ button{cursor:pointer}
 #tF{right:calc(var(--gr) + 8px);bottom:36px;width:84px;height:84px;background:rgba(255,74,74,.4)}
 #tJ{right:calc(var(--gr) + 100px);bottom:30px}
 #tE{right:calc(var(--gr) + 8px);bottom:136px;background:rgba(255,200,61,.4)}
+#tE.lbl{font-size:10px;letter-spacing:.01em}
+#tT{right:calc(var(--gr) + 84px);bottom:172px;width:66px;height:66px;font-size:12px;background:rgba(255,60,60,.7);border-color:rgba(255,120,120,.9)}
 #tS{right:calc(var(--gr) + 84px);bottom:100px}
 #tW{right:calc(var(--gr) + 8px);bottom:208px;width:52px;height:52px}
 #tG{right:calc(var(--gr) + 8px);bottom:36px;width:84px;height:84px;background:rgba(111,224,122,.4)}
@@ -689,6 +733,33 @@ button{cursor:pointer}
 }
 /* ================= END PREMIUM VISUAL UPGRADE ================= */
 
+/* phones held sideways (short screens): nothing may cover anything else.
+   left column: mission, minimap, health; top-centre: messages; bottom-left: joystick with HIS / MIKROFON beside it */
+@media (pointer:coarse) and (max-height:500px){
+  #obj{top:calc(env(safe-area-inset-top,0px) + 6px);max-width:min(300px,42vw);padding:5px 10px;font-size:12px}
+  #obj *{font-size:inherit}
+  #mmw,#mm{width:88px;height:88px}
+  #mmw{top:calc(env(safe-area-inset-top,0px) + 74px);bottom:auto}
+  #bars{left:var(--gl);top:calc(env(safe-area-inset-top,0px) + 168px);bottom:auto;width:88px}
+  #feed{left:50%;right:auto;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 94px);max-width:44vw;font-size:12px;align-items:center;text-align:center}
+  #feed div{padding:1px 8px}
+  #chatlog{top:calc(env(safe-area-inset-top,0px) + 150px);left:50%;transform:translateX(-50%);font-size:12px;max-width:44vw}
+  #tM{left:calc(var(--gl) + 150px);bottom:30px;width:50px;height:50px;font-size:11px}
+  #tV{left:calc(var(--gl) + 150px);bottom:88px;width:60px;height:60px;font-size:10px}
+  #weap{top:calc(env(safe-area-inset-top,0px) + 6px);bottom:auto;right:calc(var(--gr) + 136px);transform:scale(.72);transform-origin:top right}
+  #carp{top:calc(env(safe-area-inset-top,0px) + 6px);bottom:auto;right:calc(var(--gr) + 136px);transform:scale(.72);transform-origin:top right}
+  #topr{transform:scale(.72);transform-origin:top right}
+  #online{top:calc(env(safe-area-inset-top,0px) + 100px);font-size:10px}
+  #prompt{bottom:calc(env(safe-area-inset-bottom,0px) + 16px);font-size:14px;padding:5px 12px}
+  #voice{display:none}
+  /* menu: everything fits, the rest scrolls */
+  .panel{gap:9px;padding-top:12px;padding-bottom:16px}
+  .logo{font-size:38px!important}
+  .brand-kicker,.menu-badges,.tag{display:none!important}
+  #nick{padding:8px 10px;font-size:16px}
+  .panel .btn{padding:10px 14px;font-size:15px}
+  #netst{font-size:12px}
+}
 </style>
 
 <div id="app">
@@ -724,6 +795,7 @@ button{cursor:pointer}
     <button class="tb" id="tF" data-k="fire">OT</button>
     <button class="tb" id="tJ" data-k="jump">SAKRA</button>
     <button class="tb" id="tE" data-k="act">E</button>
+    <button class="tb rob" id="tT" data-k="rob" hidden>TALON</button>
     <button class="tb" id="tS" data-k="sprint">YUG‘UR</button>
     <button class="tb" id="tW" data-k="weap">QUROL</button>
     <button class="tb" id="tV" data-k="mic" hidden>MIKROFON</button>
@@ -743,6 +815,7 @@ button{cursor:pointer}
       <div class="menu-badges"><span>3D OCHIQ DUNYO</span><span>ONLAYN O‘YIN</span><span>DAY / NIGHT</span></div>
       <input id="nick" maxlength="14" placeholder="Laqabingiz" autocomplete="off" aria-label="Laqab">
       <button class="btn" id="go">O‘YINNI BOSHLASH</button>
+      <button class="btn alt invite" id="bInv" type="button">👥 DO‘STNI CHAQIRISH</button>
       <button class="btn alt" id="bSet" type="button">SOZLAMALAR</button>
       <div id="netst" class="mstat">Onlayn holat tekshirilmoqda...</div>
     </div>
@@ -786,7 +859,7 @@ button{cursor:pointer}
     <input id="ptext" maxlength="24" placeholder="Devor yoki yerga yozuv (24 belgigacha)" autocomplete="off">
     <div class="row"><button class="btn" id="pwrite" type="button">YOZISH</button><button class="btn alt" id="pclose" type="button">YOPISH</button></div>
     <div style="font-size:13px;color:var(--mut)">Chizish: chap tugma (telefonda OT tugmasi)ni bosib turing. Devorga ham, yerga ham chizish va yozish mumkin: kerakli joyga qarab turing.</div></div></div>
-  <div id="pause" class="ov" hidden><div class="card"><h2>PAUZA</h2><div class="row"><button class="btn" id="bRes">DAVOM ETISH</button><button class="btn alt" id="bSet2" type="button">SOZLAMALAR</button><button class="btn alt" id="bFS" type="button">TO‘LIQ EKRAN</button><button class="btn alt" id="bMenu">MENYU</button></div></div></div>
+  <div id="pause" class="ov" hidden><div class="card"><h2>PAUZA</h2><div class="row"><button class="btn" id="bRes">DAVOM ETISH</button><button class="btn alt" id="bSet2" type="button">SOZLAMALAR</button><button class="btn alt" id="bFS" type="button">TO‘LIQ EKRAN</button><button class="btn alt invite" id="bInv2" type="button">👥 DO‘STNI CHAQIRISH</button><button class="btn alt" id="bMenu">MENYU</button></div></div></div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -1668,7 +1741,57 @@ function addRoadBanners(){
   for(let k=0;k<poles.length;k+=2){const [x0,z0]=poles[k],[x1,z1]=poles[k+1];o.position.set((x0+x1)/2,hAt(x0,z0)+by+bh/2+.35,(z0+z1)/2);o.rotation.set(0,x0===x1?Math.PI/2:0,0);o.scale.set(Math.hypot(x1-x0,z1-z0),1,1);o.updateMatrix();bars.setMatrixAt(k/2,o.matrix);}
   scene.add(bars);
 }
+/* Guest book: a big banner over the street right by the spawn point. Anyone can sign it (E next to it);
+   the names are kept on our server and every player sees the same list. */
+const GUEST={pos:null,list:[],ctx:null,tex:null,lastT:-99,busy:false,err:false};
+function buildGuestBoard(){
+  const X=gl(3+BOFF),Z=gl(5+BOFF)+PITCH*.3,PO=RH+1.3,w=2*PO-2.2,h=7,y=8.6;
+  GUEST.pos={x:X,z:Z};
+  const cv=document.createElement('canvas');cv.width=1024;cv.height=512;GUEST.ctx=cv.getContext('2d');
+  const t=new THREE.CanvasTexture(cv);t.anisotropy=4;GUEST.tex=t;
+  const mat=new THREE.MeshBasicMaterial({map:t,color:0xdddddd,side:THREE.DoubleSide});
+  const board=new THREE.Mesh(new THREE.PlaneGeometry(w,h),mat);board.position.set(X,hAt(X,Z)+y,Z);scene.add(board);
+  const back=new THREE.Mesh(new THREE.BoxGeometry(w+.5,h+.5,.22),new THREE.MeshStandardMaterial({color:0x2a2216,roughness:.5,metalness:.4}));
+  back.position.set(X,hAt(X,Z)+y,Z-.14);scene.add(back);
+  const pm=new THREE.MeshStandardMaterial({color:0xb08a3e,roughness:.35,metalness:.75});
+  for(const sx of [-1,1]){const px=X+sx*PO,ph=y+h/2+.6;const pole=new THREE.Mesh(new THREE.CylinderGeometry(.2,.26,ph,10),pm);pole.position.set(px,hAt(px,Z)+ph/2,Z-.14);scene.add(pole);addCol(px-.3,Z-.4,px+.3,Z+.1,10);}
+  /* a second face for drivers coming the other way */
+  const b2=board.clone();b2.position.z=Z-.29;b2.rotation.y=Math.PI;scene.add(b2);
+  drawGuest();
+}
+function drawGuest(){
+  const c=GUEST.ctx;if(!c)return;const W=1024,H=512;
+  const g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,'#1b1430');g.addColorStop(1,'#0c0a16');c.fillStyle=g;c.fillRect(0,0,W,H);
+  c.strokeStyle='#e7b469';c.lineWidth=10;c.strokeRect(8,8,W-16,H-16);
+  c.fillStyle='#ffd27a';c.font='bold 64px Oswald, Impact, sans-serif';c.textAlign='center';c.textBaseline='top';c.fillText('MEHMONLAR KITOBI',W/2,24);
+  c.fillStyle='#9fe7d8';c.font='600 28px Rajdhani, Arial, sans-serif';c.fillText('Qirol Shaharga xush kelibsiz! Yaqin keling va ismingizni yozing (E)',W/2,98);
+  c.fillStyle='rgba(231,180,105,.5)';c.fillRect(40,138,W-80,3);
+  const L=GUEST.list.slice(0,21);
+  if(!L.length){c.fillStyle='#cfd3dc';c.font='500 34px Rajdhani, Arial, sans-serif';c.fillText(GUEST.err?'Ro‘yxat yuklanmoqda...':'Birinchi bo‘lib siz yozing!',W/2,280);}
+  const cols=3,colW=(W-80)/cols;c.textAlign='left';c.font='bold 44px Rajdhani, Arial, sans-serif';
+  L.forEach((n,k)=>{const col=k%cols,row=Math.floor(k/cols);const x=40+col*colW+14,y=152+row*49;
+    c.fillStyle=k===0?'#ffd27a':['#ffffff','#bfe9ff','#ffd6e8','#d9ffc9'][k%4];let s=String(n);while(c.measureText(s).width>colW-24&&s.length>2)s=s.slice(0,-1);c.fillText(s,x,y);});
+  GUEST.tex.needsUpdate=true;
+}
+function guestRefresh(){
+  if(GUEST.busy||typeof GSRV==='undefined')return;GUEST.busy=true;
+  fetch(GSRV+'/guests',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(o=>{GUEST.busy=false;if(o&&Array.isArray(o.g)){GUEST.err=false;GUEST.list=o.g.map(String);drawGuest();}}).catch(()=>{GUEST.busy=false;GUEST.err=true;drawGuest();});
+}
+function updGuest(){
+  if(!GUEST.pos||S.t-GUEST.lastT<30)return;
+  if(Math.hypot(me.x-GUEST.pos.x,me.z-GUEST.pos.z)>220&&GUEST.list.length)return;
+  GUEST.lastT=S.t;guestRefresh();
+}
+function guestWrite(){
+  let n=null;try{if(document.pointerLockElement)document.exitPointerLock();n=prompt('Mehmonlar kitobi: ismingizni yozing (16 harfgacha)',myName||'');}catch(e){n=null;}
+  if(n===null)return;n=String(n).replace(/[\x00-\x1f<>]/g,'').trim().slice(0,16);if(n.length<2){toast('Ism juda qisqa');return;}
+  fetch(GSRV+'/guest',{method:'POST',body:JSON.stringify({n}),headers:{'Content-Type':'text/plain'}}).then(r=>r.json()).then(o=>{
+    if(o&&o.ok){GUEST.list=(o.g||[n]).map(String);drawGuest();toast('✍️ Ismingiz mehmonlar kitobiga yozildi!');feedMsg(n+' mehmonlar kitobiga yozildi');}
+    else toast(o&&o.err==='wait'?'Biroz kutib, keyin yana yozing':'Yozib bo‘lmadi: '+(o&&o.err==='bad'?'bu ism mumkin emas':'server javob bermadi'));
+  }).catch(()=>toast('Server bilan aloqa yo‘q, keyinroq urinib ko‘ring'));
+}
 function buildAdBanners(){
+  try{buildGuestBoard();}catch(e){console.warn('guest board',e);}
   addRoadBanners();
   if(!AD_SPOTS.length)return;
   const A=adAtlas(),R=rng(31337),n=AD_SPOTS.length;
@@ -4212,11 +4335,12 @@ function computePrompt(){
     if(Math.hypot(me.x-I.counter.x,me.z-I.counter.z)<3.6){
       const items=SHOPITEMS[I.s.k]||[];
       let h=items.length?'<b>E</b>Xarid qilish':'';if(I.s.rob&&clerk&&!clerk.dead)h+=(h?'   ':'')+'<b>F</b>Talon qilish';
-      return{h,fn:items.length?openShop:null,rob:true};
+      return{h,fn:items.length?openShop:null,rob:true,robOk:!!(I.s.rob&&clerk&&!clerk.dead)};
     }
     return null;
   }
   if(me.car){const c=me.car;if(c.spd<14)return{h:'<b>E</b>Mashinadan tushish',fn:exitCar};return null;}
+  if(GUEST.pos&&Math.abs(me.x-GUEST.pos.x)<11&&Math.abs(me.z-GUEST.pos.z)<9)return{h:'<b>E</b>Mehmonlar kitobiga yozish',fn:guestWrite,lbl:'YOZISH'};
   for(const s of SPECIALS){if(!s.inter)continue;if(Math.hypot(me.x-s.out.x,me.z-s.out.z)<2.6)return{h:'<b>E</b>'+s.pop+'ga kirish',fn:()=>enterShop(s)};}
   if(netOn){let rb=null,rd=3.8;for(const id in REMOTE){const r=REMOTE[id];if(!r.v||r.hide||Math.abs(r.sp)>9)continue;const d=Math.hypot(me.x-r.x,me.z-r.z);if(d<rd){rd=d;rb=r;}}
     if(rb)return{h:'<b>E</b>'+rb.n+'ning mashinasini tortib olish',fn:()=>jackRemote(rb)};}
@@ -4242,7 +4366,7 @@ function updHUD(dt){
   if(pr&&pr.h){pe.hidden=false;setH('prompt',pr.h);}else pe.hidden=true;
   me.prompt=pr;
   const pg=$('prog');if(me.robT>0){pg.hidden=false;pg.firstElementChild.style.transform='scaleX('+clamp(me.robT/4,0,1)+')';}else if(me.bust>.1){pg.hidden=false;pg.firstElementChild.style.transform='scaleX('+clamp(me.bust/2,0,1)+')';}else pg.hidden=true;
-  setT('online',netOn?('Onlayn: '+(1+(S.peers||0))+'/'+10+' o‘yinchi · xona: '+(window.P2PRoomName||'umumiy')):'');
+  setT('online',netOn?('Onlayn: '+(1+(S.peers||0))+'/'+10+' o‘yinchi · xona: '+(window.P2PRoomName||'umumiy')+(window.P2POnline&&window.P2POnline.total>1+(S.peers||0)?' · shaharda: '+window.P2POnline.total:'')):'');
   drawMini();
 }
 
@@ -5035,18 +5159,34 @@ if(isTouch){
   document.querySelectorAll('#touch .tb').forEach(b=>{
     const k=b.dataset.k;
     const on=e=>{e.preventDefault();b.classList.add('on');try{b.setPointerCapture(e.pointerId);}catch(x){}
-      if(k==='emote'){$('emw').hidden=!$('emw').hidden;return;}if(k==='pause'){setPause(true);return;}if(k==='radio'){if(me.car)AU.station=(AU.station+1)%musicStations();return;}if(k==='taxi'){taxiToggle();return;}if(k==='chat'){$('emw').hidden=true;openChat(me.wi===4&&!me.car?'tag':'chat');return;}if(k==='mic'){if(talking)stopTalk();else startTalk();return;}if(k==='paint'){openPaint();return;}if(k==='act')act();else if(k==='weap'){let n=me.wi;for(let t=0;t<5;t++){n=(n+1)%5;if(me.own[n]){selectWeapon(n);break;}}}else if(k==='jump')TC.jump=true;else TC[k==='hand'?'hand':k]=true;};
-    const off=e=>{b.classList.remove('on');if(k==='paint'||k==='emote'||k==='pause'||k==='chat'||k==='radio'||k==='taxi')return;if(k==='mic')return;if(k!=='act'&&k!=='weap'&&k!=='jump')TC[k==='hand'?'hand':k]=false;};
+      if(k==='emote'){$('emw').hidden=!$('emw').hidden;return;}if(k==='pause'){setPause(true);return;}if(k==='radio'){if(me.car)AU.station=(AU.station+1)%musicStations();return;}if(k==='taxi'){taxiToggle();return;}if(k==='chat'){$('emw').hidden=true;openChat(me.wi===4&&!me.car?'tag':'chat');return;}if(k==='mic'){if(talking)stopTalk();else startTalk();return;}if(k==='paint'){openPaint();return;}if(k==='rob'){if(me.interior&&!S.shopOpen)startRob();return;}if(k==='act')act();else if(k==='weap'){let n=me.wi;for(let t=0;t<5;t++){n=(n+1)%5;if(me.own[n]){selectWeapon(n);break;}}}else if(k==='jump')TC.jump=true;else TC[k==='hand'?'hand':k]=true;};
+    const off=e=>{b.classList.remove('on');if(k==='paint'||k==='emote'||k==='pause'||k==='chat'||k==='radio'||k==='taxi'||k==='rob')return;if(k==='mic')return;if(k!=='act'&&k!=='weap'&&k!=='jump')TC[k==='hand'?'hand':k]=false;};
     b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);
   });
 }
-function updTouchMode(){if(!isTouch)return;$('tV').hidden=!((dict||S.p2p)&&S.mic);{const v=$('tV'),on=!!talking;if(v.classList.contains('talk')!==on){v.classList.toggle('talk',on);v.textContent=on?'GAPIRYAPSIZ':'MIKROFON';}}$('tC').hidden=!(me.wi===4&&!me.car);$('tM').hidden=!!me.car;if(me.car)$('emw').hidden=true;const c=!!me.car;['tG','tB','tH','tR','tX'].forEach(i=>$(i).hidden=!c);['tF','tJ','tS','tW'].forEach(i=>$(i).hidden=c);}
+/* phone buttons say what they do: E shows the action at hand (KIRISH, XARID, MINISH...), TALON appears at a shop counter */
+function touchActLabel(){const p=me.prompt;if(!p||!p.h||!p.fn)return 'E';if(p.lbl)return p.lbl;const m=/<b>E<\/b>([^<]*)/.exec(p.h);if(!m)return 'E';
+  const w=m[1].trim().split(/\s+/);let t=w.length>1&&/(ga|ni|dan|da)$/.test(w[0])?w[w.length-1]:w[0];t=(t||'E').replace(/ish$/,'ISH');return t.toUpperCase().slice(0,9);}
+function updTouchMode(){if(!isTouch)return;{const e=$('tE'),l=touchActLabel();if(e.textContent!==l){e.textContent=l;e.classList.toggle('lbl',l!=='E');}
+  const t=$('tT'),ro=!!(me.prompt&&me.prompt.robOk&&me.interior&&!S.shopOpen);if(t.hidden===ro)t.hidden=!ro;}$('tV').hidden=!((dict||S.p2p)&&S.mic);{const v=$('tV'),on=!!talking;if(v.classList.contains('talk')!==on){v.classList.toggle('talk',on);v.textContent=on?'GAPIRYAPSIZ':'MIKROFON';}}$('tC').hidden=!(me.wi===4&&!me.car);$('tM').hidden=!!me.car;if(me.car)$('emw').hidden=true;const c=!!me.car;['tG','tB','tH','tR','tX'].forEach(i=>$(i).hidden=!c);['tF','tJ','tS','tW'].forEach(i=>$(i).hidden=c);}
 {const vp=$('voice');vp.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();if(talking)stopTalk();else startTalk();});}
 /* menu / pause */
 function setPause(p){
   if(S.state!=='play')return;S.paused=p;$('pause').hidden=!p;
   if(p){ptr.softUnlock=true;if(document.pointerLockElement)document.exitPointerLock();setTimeout(()=>ptr.softUnlock=false,300);AU.setOn(false);}else{AU.setOn(S.sound);frame.last=performance.now();}
 }
+/* invite a friend straight into your room: the phone's share sheet (Telegram, WhatsApp...) or Telegram's share page */
+function inviteFriend(){
+  const u=location.origin+location.pathname+'#'+(window.P2PRoomName||'umumiy');
+  const t='Qirol Shahar — Samarqand ko‘chalarida GTA uslubidagi onlayn o‘yin. Men hozir shahardaman, kel birga o‘ynaymiz! 🚗🏙️';
+  if(navigator.share){navigator.share({title:'Qirol Shahar',text:t,url:u}).catch(()=>{});return;}
+  const w=window.open('https://t.me/share/url?url='+encodeURIComponent(u)+'&text='+encodeURIComponent(t),'_blank');
+  if(!w){try{navigator.clipboard.writeText(t+' '+u).then(()=>toast('Havola nusxalandi — do‘stingizga yuboring'));}catch(e){}}
+}
+$('bInv').onclick=inviteFriend;$('bInv2').onclick=inviteFriend;
+/* "online now" on the menu, from the meeting server */
+setInterval(()=>{const o=window.P2POnline;if(!o||S.state==='play')return;const el=$('netst');if(!el)return;
+  el.innerHTML='<b>🟢 Hozir onlayn: '+Math.max(1,o.total|0)+' kishi</b> · do‘stingizni chaqiring, bir shaharda o‘ynaysiz';},2000);
 $('bRes').onclick=()=>{setPause(false);try{if(!isTouch&&!ptr.noLock){const r=canvasEl.requestPointerLock();if(r&&r.catch)r.catch(()=>{ptr.noLock=true;});}}catch(e){ptr.noLock=true;}};
 $('bMenu').onclick=()=>{setPause(false);toMenu();};
 function openSettings(){$('setp').hidden=false;S.setOpen=true;}
@@ -5140,7 +5280,7 @@ function frame(now){
     sun.target.position.set(Math.round(camera.position.x),0,Math.round(camera.position.z));
     const sd=skyU.sunDir.value;sun.position.copy(sun.target.position).addScaledVector(sd,160);moonL.position.copy(sun.target.position).addScaledVector(sd,-160);moonL.target.position.copy(sun.target.position);moonL.target.updateMatrixWorld();
     hudAcc+=dt;if(play&&hudAcc>=.033){updHUD(hudAcc);hudAcc=0;}
-    flushPaint(dt);VOX.listen();updObjMark();updDyn(dt);updMusic();updOutsideRadio();if(play&&S.state==='play'&&!S.paused){updGAI(dt);updTaxi(dt);updSoftChase(dt);}updStreetProps(dt);updFps(dt);if(play)AU.life&&AU.life(dt);if(play){updCoins(dt);updFun(dt);}
+    flushPaint(dt);VOX.listen();updObjMark();updDyn(dt);updMusic();updOutsideRadio();if(play&&S.state==='play'&&!S.paused){updGAI(dt);updTaxi(dt);updSoftChase(dt);updGuest();}updStreetProps(dt);updFps(dt);if(play)AU.life&&AU.life(dt);if(play){updCoins(dt);updFun(dt);}
     AU.update(dt,!!me.car,me.car?(EngineAudio.ready&&EngineAudio.playerRpm?EngineAudio.playerRpm:900+((me.car.spd/me.car.T.vmax*5.5)%1)*.75*5600+.25*5600):900,me.car?inputs().thr:0,me.car&&me.car.slip>.2&&me.car.spd>9?me.car.slip*2:0,(()=>{if(me.dead)return 0;let m=1e9;if(me.wanted>0)for(const c of CARS)if(c.kind==='cop'&&c.siren&&!c.dead){const d=Math.hypot(c.x-me.x,c.z-me.z);if(d<m)m=d;}m=Math.min(m,ghostCopDist());return m<1e9?clamp(1-m/160,0,1):0;})(),true);
     EngineAudio.update(dt);updHeadlights();
   }
@@ -5207,7 +5347,7 @@ async function loadFreeRealAssets(){
   return REAL_ASSETS;
 }
 
-window.__game={GS,GC,STREC,gAllRecs,myPeerId:()=>myPeer,NETC,HAIL,softNow,softArrest,TAXI,taxiToggle,AD_SPOTS,GAI,gaiAnswer,MUSIC,DYN,jackRemote,computePrompt,startTalk,stopTalk,isTalking:()=>talking,makeRealHuman,buildRealCarModel,realAssets:REAL_ASSETS,renderer,updPed,copCar,carVisual,scare,damagePed,makePed,voiceCats:Object.keys(VOXF),trafficTarget,pedTarget:SMOKE_TEST_MODE?8:76,productionTrafficTarget:42,productionParkedTarget:68,productionPedTarget:76,playEmote,COINS,RAMPS,rampH,stepCar:null,VOX,EngineAudio,openPaint,AU,COL,rayWall,selectWeapon,doTag,gcount:()=>gN,S,me,CARS,PEDS,SPECIALS,K,ptr,startRace:null,enterShop,leaveShop,enterCar,exitCar,crime,hurtMe,act,REMOTE,syncPeers,rayWorld,spawnCopsAt,NIGHT,openShop,startRob,fireWeapon,cam,OBJS,scene,camera,officerOpts};
+window.__game={GS,GC,STREC,gAllRecs,myPeerId:()=>myPeer,NETC,HAIL,softNow,softArrest,TAXI,taxiToggle,AD_SPOTS,GAI,gaiAnswer,MUSIC,DYN,jackRemote,computePrompt,startTalk,stopTalk,isTalking:()=>talking,makeRealHuman,buildRealCarModel,realAssets:REAL_ASSETS,renderer,updPed,copCar,carVisual,scare,damagePed,makePed,voiceCats:Object.keys(VOXF),trafficTarget,pedTarget:SMOKE_TEST_MODE?8:76,productionTrafficTarget:42,productionParkedTarget:68,productionPedTarget:76,playEmote,COINS,RAMPS,rampH,stepCar:null,VOX,EngineAudio,openPaint,AU,COL,rayWall,selectWeapon,doTag,gcount:()=>gN,S,me,CARS,PEDS,SPECIALS,K,ptr,startRace:null,enterShop,leaveShop,enterCar,exitCar,crime,hurtMe,act,REMOTE,syncPeers,rayWorld,spawnCopsAt,NIGHT,openShop,startRob,fireWeapon,cam,OBJS,scene,camera,officerOpts,GUEST,guestWrite};
 window.__realAssetsPromise=loadFreeRealAssets().catch(error=>{
   REAL_ASSETS.error=String(error&&error.message||error);REAL_ASSETS.loading=false;
   window.__realAssetError=REAL_ASSETS.error;console.error('Free GLB asset load failed:',error);
